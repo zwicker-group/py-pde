@@ -122,8 +122,16 @@ def run_test_types(*, report: bool = False, verbose: bool = True) -> int:
 
 
 def _check_mpi_error_propagation(command: list[str], env: dict[str, str]) -> bool:
-    """Check failure propagation in a separate two-rank job."""
-    probe = PACKAGE_PATH / "tests" / "tools" / "_mpi_error_probe.py"
+    """Check failure propagation in a separate two-rank job.
+
+    Args:
+        command (list[str]): The MPI launcher and Python interpreter arguments.
+        env (dict[str, str]): Environment variables for the probe subprocess.
+
+    Returns:
+        bool: Whether the solver error caused the MPI job to fail as expected.
+    """
+    probe = PACKAGE_PATH / "tests" / "resources" / "_mpi_error_probe.py"
     # Keep the main pytest job outside the communicator that will abort.
     print("Checking MPI error propagation...", flush=True)
     with tempfile.TemporaryFile() as output:
@@ -222,6 +230,8 @@ def run_unit_tests(
         args = []
     args += [sys.executable]
 
+    # Run the intentional abort in a separate MPI job before the full suite.
+    # Leave focused test runs alone.
     if use_mpi and pattern is None and not _check_mpi_error_propagation(args, env):
         return 1
 
