@@ -782,7 +782,7 @@ def get_plotting_context(
     if context is None:
         # figure out whether plots are shown in jupyter notebook
 
-        if mpl.get_backend() in {"inline", "backend_inline"}:
+        if "inline" in mpl.get_backend():
             # special context to support the `inline` backend
             try:
                 from IPython.display import display  # noqa: F401
