@@ -1429,7 +1429,7 @@ class GridBase(metaclass=ABCMeta):
 
         warnings.warn(
             "`_make_interpolator_compiled` is deprecated. Use "
-            "`pde.backends.numba_backend.make_single_interpolator` instead.",
+            "`pde.backends.numba.grids.make_single_interpolator` instead.",
             stacklevel=2,
         )
         return make_single_interpolator(
