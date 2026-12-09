@@ -488,7 +488,7 @@ class MovieStorage(StorageBase):
                     padded_data[target : target + row_size] = plane_data[
                         start : start + row_size
                     ]
-                plane.update(padded_data)  # type: ignore
+                plane.update(padded_data)
         else:
             shape = (self._frame_shape[1], self._frame_shape[0], self._format.channels)
             frame_array = frame_data.reshape(shape)
