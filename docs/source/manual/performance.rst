@@ -52,54 +52,208 @@ This can be done using the function
 `pyinstrument <https://github.com/joerick/pyinstrument>`_.
 
 
-Improving performance
-"""""""""""""""""""""
+General numerical strategies
+""""""""""""""""""""""""""""
 
-Besides the underlying implementation of the operators, a major factor for performance is
-the specific numerical problem being solved and the methods that are used to address it.
-It is thus paramount to choose the right backend.
-Here, compiled backends, like `numba` and `torch`, provide the fastest speed,
-particularly for larger systems, but they require an initial compilation, which can be
-costly.
-For small systems, it can thus be advisable to use the `numpy` backend.
-Since some backends rely on optional packages, the function
-:func:`~pde.backends.registry.available_backends` lists the backends that can actually
-be used in the current environment.
-In contrast, :func:`~pde.backends.registry.registered_backends` lists all backends that
-the package knows about, including those whose packages are not installed.
+The most important performance choices are often numerical rather than
+implementation-specific. In particular, the runtime of a PDE simulation depends
+strongly on the number of spatial degrees of freedom, the time-stepping method,
+and the requested accuracy.
 
-As a rule of thumb, simulations run faster when there are fewer degrees of freedom.
-In the case of partial differential equations, this often means using a coarser grid
-with fewer support points.
-However, there is often a lower bound on the number of support points needed to resolve
-structures with a given length scale.
-Reducing the number of support points not only reduces the number of variables to be
-treated, but it can also allow for larger time steps.
-This is particularly transparent for the simple diffusion equation, where a `von Neumann
-stability analysis <https://en.wikipedia.org/wiki/Von_Neumann_stability_analysis>`_
-reveals that the maximal time step scales as one over the discretization length squared!
-Choosing the right time step obviously also affects performance of a simulation.
-The package supports automatic choice of suitable time steps, using adaptive stepping
-schemes. To enable those, simply specify this in the solver call:
+Spatial discretization
+~~~~~~~~~~~~~~~~~~~~~~
+
+Using a coarser grid reduces the number of values that need to be stored and
+updated. For a grid with ``N`` support points in each of ``d`` dimensions, the
+total number of grid points scales as ``N**d``. Consequently, modest reductions
+in spatial resolution can substantially reduce memory use and runtime in
+two- and three-dimensional simulations.
+
+However, the grid must still resolve all relevant physical length scales, such
+as interfaces, droplets, or patterns. A useful workflow is therefore to first
+perform convergence tests: repeat a representative simulation on successively
+finer grids and check that the quantities of interest do not change
+significantly.
+
+For example, a coarse exploratory simulation might use:
 
 .. code-block:: python
 
-    eq.solve(state, t_range=10, adaptive=True)
+    from pde import CartesianGrid, ScalarField, DiffusionPDE
 
-An initial time step can be supplied, but is not necessary.
-Additional factors influencing the performance of the package include the compiler used
-for :mod:`numpy`, :mod:`scipy`, and of course :mod:`numba`.
-Performance of compiled backends, such as `numba`, `jax`, or `torch`, can vary
-tremendously depending on problem size, the chosen device, and many other details.
-Moreover, the BLAS and LAPACK libraries might make a difference.
-The package has some basic support for multithreading, which can be accelerated
-using the `Threading Building Blocks` library.
-Finally, it can help to install the intel short vector math library (SVML).
-However, this is not distributed with :command:`macports` and might thus be more
-difficult to enable. 
+    grid = CartesianGrid([(0, 32), (0, 32)], shape=32, periodic=True)
+    state = ScalarField.random_uniform(grid, vmin=0, vmax=1)
 
-Using :command:`macports`, one could for instance install the following variants
-of typical packages
+    eq = DiffusionPDE(diffusivity=0.1)
+    result = eq.solve(state, t_range=10)
+
+A production calculation could then be repeated with, for instance,
+``CartesianGrid([(0, 32), (0, 32)], shape=64)`` and
+``CartesianGrid([(0, 32), (0, 32)], shape=128)`` to assess spatial convergence.
+
+Time stepping
+~~~~~~~~~~~~~
+
+The time step has a direct effect on runtime: fewer time steps generally mean
+a faster simulation. However, explicit methods are often limited by numerical
+stability. For example, for diffusion equations, a von Neumann stability
+analysis shows that the maximum stable explicit time step typically scales as
+
+.. math::
+
+    \Delta t_\mathrm{max} \propto \Delta x^2.
+
+Thus, refining a grid can increase the computational cost twice: there are more
+grid points and the allowed time step becomes smaller.
+
+When supported by the chosen solver, adaptive stepping is often a convenient
+way to balance accuracy and runtime. The solver automatically chooses larger
+steps when the state changes slowly and smaller steps when required for
+stability or accuracy:
+
+.. code-block:: python
+
+    result = eq.solve(state, t_range=10, adaptive=True)
+
+An initial time step can be supplied when a suitable scale is known:
+
+.. code-block:: python
+
+    result = eq.solve(state, t_range=10, dt=1e-3, adaptive=True)
+
+For a fixed-step simulation, choose the largest time step that gives stable and
+sufficiently accurate results:
+
+.. code-block:: python
+
+    result = eq.solve(state, t_range=10, dt=1e-3)
+
+The appropriate value depends on the PDE, the grid spacing, the discretization,
+and the solver. It should therefore be checked by comparing simulations with
+smaller time steps.
+
+Choose an appropriate solver
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Different solvers have different stability properties and computational costs.
+Explicit solvers are simple and can be very efficient for problems with
+moderate stability restrictions. Implicit, semi-implicit, or adaptive solvers
+can be preferable when explicit time stepping would require prohibitively small
+steps.
+
+For long simulations, it can be useful to compare several solver choices on a
+small representative problem before running an expensive calculation. The
+optimal choice depends on the PDE, parameter regime, grid, and desired
+accuracy.
+
+Avoid unnecessary work
+~~~~~~~~~~~~~~~~~~~~~~
+
+Performance can also improve substantially by avoiding calculations that are
+not needed. Typical examples include:
+
+* storing data only at selected times instead of every time step;
+* reducing the frequency of expensive trackers;
+* avoiding plotting during a simulation;
+* using a smaller domain when the physics permits it;
+* reusing compiled PDEs, operators, and grids when repeatedly solving similar
+  problems.
+
+In particular, plotting and writing data can dominate the total runtime for
+small or moderately sized simulations. For performance measurements, it is
+therefore useful to first run simulations without trackers or output and then
+add only the required diagnostics.
+
+
+Computational backends
+""""""""""""""""""""""
+
+The choice of computational backend can strongly affect the runtime of a
+simulation. Broadly, :mod:`py-pde` supports three execution models:
+
+* **CPU backends**, where a simulation is run in one Python process on one or
+  several shared-memory CPU cores;
+* **GPU backends**, where array operations are executed on a GPU;
+* **MPI backends**, where a spatial domain is split between several Python
+  processes, potentially running on different machines.
+
+The backends available in the current environment can be inspected using:
+
+.. code-block:: python
+
+    from pde.backends.registry import available_backends, registered_backends
+
+    print(available_backends())
+    print(registered_backends())
+
+The function :func:`~pde.backends.registry.available_backends` lists backends
+whose dependencies are installed and which can be used immediately.
+In contrast, :func:`~pde.backends.registry.registered_backends` also includes
+backends known to :mod:`py-pde` whose optional dependencies are not installed.
+
+To select a certain backend, specify it in the solver call:
+
+.. code-block:: python
+
+    result = eq.solve(state, t_range=10, dt=1e-3, backend="jax")
+
+The default backend can also be controlled through :ref:`configuration`.
+
+Compiled backends usually have a one-time startup cost. For example, the first
+use of a :mod:`numba`, :mod:`jax`, or :mod:`torch` operation may compile a
+kernel. This compilation can dominate short calculations, while the compiled
+code can be much faster for large grids or long simulations. Consequently, it
+is useful to distinguish total runtime from the steady-state runtime after
+initial compilation.
+
+CPU backends
+~~~~~~~~~~~~
+
+The :mod:`numpy` backend is a useful default for small simulations, debugging,
+and applications where compilation overhead is more important than raw
+throughput. It relies on vectorized NumPy operations and may use optimized
+BLAS/LAPACK libraries for relevant numerical operations.
+
+The :mod:`numba` backend compiles numerical kernels to machine code using LLVM.
+It is often the fastest general-purpose CPU backend for repeated local
+operations on medium and large grids. It is particularly beneficial when the
+same operators or PDE are used repeatedly.
+
+For meaningful timing measurements of compiled operations, first trigger
+compilation and then measure repeated calls:
+
+.. code-block:: python
+
+    # The first call may compile numerical kernels.
+    result = state.laplace()
+
+    # Subsequent calls are more representative of the sustained performance.
+    for _ in range(100):
+        result = state.laplace()
+
+Some CPU operations can use shared-memory multithreading. For Numba, the
+maximum number of threads can be controlled, for example, using:
+
+.. code-block:: bash
+
+    NUMBA_NUM_THREADS=8 python simulation.py
+
+The optimal thread count depends on the grid size, the operation, and the
+hardware. More threads do not always improve performance, particularly for
+small problems or operations limited by memory bandwidth. Automatic
+multithreading can also be controlled through :ref:`configuration`.
+
+CPU performance can further depend on the installed numerical software stack,
+including:
+
+* the compiler and LLVM version used by Numba;
+* the versions of NumPy, SciPy, and Numba;
+* the BLAS/LAPACK implementation used by NumPy and SciPy;
+* CPU vectorization support;
+* threading libraries such as Intel Threading Building Blocks (TBB);
+* optimized vector-math libraries such as Intel SVML.
+
+For example, MacPorts installations might use:
 
 .. code-block:: bash
 
@@ -107,27 +261,77 @@ of typical packages
     port install py312-scipy +gcc14+openblas
     port install py312-numba +tbb
 
-Note that you can disable the automatic multithreading via :ref:`configuration`.
+These commands are platform-specific examples and may become outdated. When
+performance is important, benchmark the actual target environment instead of
+assuming that one numerical-library configuration is universally optimal.
 
-Note that many details of the installed packages can affect performance and one should
-thus test various options if speed is critical. The suggestions above might also already
-be outdated.
+GPU backends
+~~~~~~~~~~~~
+
+The :mod:`jax` and :mod:`torch` backends can execute operations on GPUs when
+their GPU-enabled variants are installed and a compatible device is available.
+GPU execution is most beneficial for sufficiently large arrays and long
+calculations, where the computational work outweighs compilation and
+CPU--GPU-transfer overhead.
+
+The available PyTorch devices can be inspected with:
+
+.. code-block:: python
+
+    import torch
+
+    print(torch.cuda.is_available())
+
+    if torch.cuda.is_available():
+        print(torch.cuda.get_device_name(0))
+
+    result = eq.solve(state, t_range=10, dt=1e-3, backend="torch:cuda")
 
 
-Multiprocessing using MPI
-"""""""""""""""""""""""""
+For JAX, use:
 
-The package also supports parallel simulations of PDEs using the `Message Passing 
-Interface (MPI) <https://en.wikipedia.org/wiki/Message_Passing_Interface>`_, which
-allows combining the power of CPU cores that do not share memory. To use this advanced
-simulation technique, a working implementation of MPI needs to be installed on the
-computer. Usually, this is done automatically, when the optional package
-:mod:`numba-mpi` is installed via `pip` or `conda`.
+.. code-block:: python
 
-To run simulations in parallel, the special solver
-:class:`~pde.solvers.explicit_mpi.ExplicitMPISolver` needs to be used and the entire
-script needs to be started using :code:`mpiexec`.
-Taken together, a minimal example reads
+    import jax
+
+    print(jax.devices())
+
+    result = eq.solve(state, t_range=10, dt=1e-3, backend="jax:gpu:0")
+
+Here, the ``0`` additional specifies that the first GPU device should be used.
+
+A GPU is not necessarily faster for small simulations. Performance can be
+limited by compilation, host-device transfers, unsupported operations, or
+frequent Python-level callbacks. GPU backends are most effective when many
+array operations are applied to large fields while the data remain on the
+device for the full simulation.
+
+The installation procedure for GPU-enabled JAX and PyTorch depends on the
+operating system, Python version, GPU driver, and CUDA or ROCm version.
+Consult the installation documentation of
+`JAX <https://docs.jax.dev/en/latest/installation.html>`_ or
+`PyTorch <https://pytorch.org/get-started/locally/>`_ for compatible package
+versions.
+
+Distributed-memory MPI backend
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+For simulations that exceed the memory or computational capacity of a single
+machine, :mod:`py-pde` supports distributed-memory parallelization using the
+`Message Passing Interface (MPI) <https://en.wikipedia.org/wiki/Message_Passing_Interface>`_.
+MPI uses several Python processes. Each process evolves a subdomain of the
+full spatial grid and exchanges boundary data with neighboring processes.
+
+MPI is most useful for large grids, especially in two and three dimensions.
+For small grids, communication and process-startup overhead can outweigh the
+benefit of distributing the computation.
+
+To use MPI, install an MPI implementation and the optional :mod:`numba-mpi`
+package. The special solver
+:class:`~pde.solvers.explicit_mpi.ExplicitMPISolver` is then selected using
+``solver="explicit_mpi"``.
+
+A minimal MPI simulation is:
 
 .. code-block:: python
 
@@ -137,52 +341,77 @@ Taken together, a minimal example reads
    state = ScalarField.random_uniform(grid, 0.2, 0.3)
 
    eq = DiffusionPDE(diffusivity=0.1)
-   result = eq.solve(state, t_range=10, dt=0.1, solver="explicit_mpi")
+   result = eq.solve(
+       state,
+       t_range=10,
+       dt=0.1,
+       backend="numba_mpi",
+       solver="explicit_mpi",
+   )
 
-   if result is not None:  # restrict the output to the main node
-      result.plot()
+   # Only the main MPI process receives the result.
+   if result is not None:
+       result.plot()
 
-Saving this script as `multiprocessing.py`, we can invoke a parallel simulation using
+Save this code as :file:`multiprocessing.py` and start it using:
 
 .. code-block:: bash
 
     mpiexec -n 2 python3 multiprocessing.py
 
-Here, the number `2` determines the number of cores that will be used.
-Note that macOS might require an additional hint on how to connect the processes even
-when they are run on the same machine (e.g., your workstation). It might help to run
-:code:`mpiexec -n 2 -host localhost:2 python3 multiprocessing.py` in this case.
+The number following ``-n`` determines the number of MPI processes. In this
+example, the grid is split into two subgrids, each handled by one process.
+Boundary values are exchanged automatically between neighboring subdomains.
 
-In the example above, two python processes will start in parallel and run independently
-at first.
-In particular, both processes will load all packages and create the initial `state`
-field as well as the PDE class `eq`.
-Once the `explicit_mpi` solver is invoked, the processes will start communicating.
-`py-pde` will split up the full grid into two sub-grids, in this case of shape 32x64,
-distribute the associated sub-fields to both processes and ask each process to evolve
-the PDE for their sub-field.
-Note that boundary conditions are treated and boundary values are exchanged between
-neighboring sub-grids automatically.
-To avoid confusion, trackers will only be used on one process and also the result is
-only returned in one process to avoid problems where multiple process write data
-simultaneously.
-Consequently, the example above checked whether `result is None` (in which case the
-corresponding process is a child process) and only resumes analysis when the result is
-actually present.
+On some macOS MPI installations, it can be necessary to specify the local host
+explicitly:
 
-The automatic treatment tries to use sensible default values, so typical simulations
-work out of the box.
-However, in some situations it might be advantageous to adjust these values.
-For instance, the decomposition of the grid can be affected by an argument
-`decomposition`, which can be passed to the :meth:`~pde.pdes.base.PDEBase.solve` method
-or the :class:`~pde.solvers.explicit_mpi.ExplicitMPISolver`.
-The argument should be a list with one integer for each axis in the grid, which
-specifies how often the particular axis is divided.
+.. code-block:: bash
+
+    mpiexec -n 2 -host localhost:2 python3 multiprocessing.py
+
+The grid decomposition can be controlled with the ``decomposition`` argument,
+which specifies how often each grid axis is divided. For example, a
+two-dimensional grid can be divided into four subdomains along its first axis
+using:
+
+.. code-block:: python
+
+    result = eq.solve(
+        state,
+        t_range=10,
+        backend="numba_mpi",
+        solver="explicit_mpi",
+        decomposition=[4, 1],
+    )
+
+All processes initially execute the Python script independently. Once the MPI
+solver is invoked, :mod:`py-pde` distributes the field data and evolves the
+subdomains in parallel. Trackers are generally evaluated only on the main
+process, and only this process returns the final field. This avoids duplicate
+output and simultaneous writes from several processes.
 
 .. warning::
-   The automatic division of the grid into sub-grids can lead to unexpected behavior,
-   particularly in custom PDEs that were not designed for this use case.
-   As a rule of thumb, all local operations are fine (since they can be performed on
-   each subgrid), while global operations might need synchronization between all
-   subgrids. One example is integration, which has been implemented properly in `py-pde`.
-   Consequently, it is safe to use :attr:`~pde.fields.scalar.ScalarField.integral`.
+   MPI domain decomposition is most reliable for local PDE operations. Global
+   operations may require communication between all MPI processes. For example,
+   global integrals need explicit reduction across subdomains; this is handled
+   for standard field operations such as
+   :attr:`~pde.fields.scalar.ScalarField.integral`, but custom PDE code should
+   be checked carefully.
+
+Profiling and backend selection
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+There is no universally fastest backend. The optimal choice depends on grid
+size, PDE complexity, simulation duration, available hardware, and the relative
+cost of computation, communication, and compilation.
+
+Profile representative simulations as described in `Measuring performance`_ or using
+:func:`~pde.tools.misc.estimate_computation_speed`, :mod:`timeit`,
+:mod:`profile`, or tools such as
+`pyinstrument <https://github.com/joerick/pyinstrument>`_.
+
+When comparing backends, measure both the total wall-clock runtime and the
+runtime after setup or compilation. The former matters for short interactive
+calculations, while the latter is generally more relevant for long production
+simulations.
