@@ -144,8 +144,8 @@ class CoordinatesBase:
     def _mapping_jacobian(self, points: FloatingArray) -> FloatingArray:
         # Basic implementation based on finite difference, which should be overwritten
         # using analytical expressions for speed and accuracy
-        jac: FloatingArray = np.apply_along_axis(  # type: ignore
-            lambda p: optimize.approx_fprime(p, self.pos_to_cart),  # type: ignore
+        jac: FloatingArray = np.apply_along_axis(
+            lambda p: optimize.approx_fprime(p, self.pos_to_cart),
             axis=0,
             arr=points,
         )
@@ -198,7 +198,7 @@ class CoordinatesBase:
         cell_volumes = np.empty(c_low.shape[:-1])
         for i in np.ndindex(*cell_volumes.shape):
             cell_volumes[i] = integrate.nquad(
-                lambda *x: self._volume_factor(np.array(x)),  # type: ignore
+                lambda *x: self._volume_factor(np.array(x)),
                 ranges=np.c_[c_low[i], c_high[i]],
             )[0]
         return cell_volumes
