@@ -1,6 +1,7 @@
 Package,Minimal version,Usage
 av,12,Reading and writing videos
 h5py,2.10,Storing data in the hierarchical file format
+ipython,8,Interactive python sessions
 ipywidgets,8,Jupyter notebook support
 jax,0.7,Using `jax` as a backend
 mpi4py,3,Parallel processing using MPI

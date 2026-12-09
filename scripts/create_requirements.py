@@ -140,6 +140,12 @@ REQUIREMENTS = [
         groups={"full", "docs"},
     ),
     Requirement(
+        name="ipython",
+        version_min="8",
+        usage="Interactive python sessions",
+        groups={"full", "interactive"},
+    ),
+    Requirement(
         name="ipywidgets",
         version_min="8",
         usage="Jupyter notebook support",

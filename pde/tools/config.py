@@ -844,6 +844,7 @@ def environment() -> dict[str, Any]:
     result["jupyter environment"] = get_package_versions(
         [
             "ipykernel",
+            "ipython",
             "ipywidgets",
             "jupyter_client",
             "jupyter_core",
