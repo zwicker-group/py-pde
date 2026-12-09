@@ -10,6 +10,7 @@
    PlotReference
    BasicPlottingContext
    JupyterPlottingContext
+   JupyterImagePlottingContext
    get_plotting_context
    napari_add_layers
 
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import io
 import logging
 import sys
 import warnings
@@ -709,6 +711,22 @@ class JupyterPlottingContext(PlottingContextBase):
     update is not supported.
     """
 
+    def __init__(self, title: str | None = None, show: bool = True):
+        """
+        Args:
+            title (str): The shown in the plot
+            show (bool): Flag determining whether plots are actually shown
+        """
+        # Deprecated since 2026-12-09
+        warnings.warn(
+            "`JupyterPlottingContext` is deprecated. Use "
+            "`JupyterImagePlottingContext` instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+
+        super().__init__(title=title, show=show)
+
     def __enter__(self):
         from IPython.display import display
         from ipywidgets import Output
@@ -755,6 +773,62 @@ class JupyterPlottingContext(PlottingContextBase):
             self._ipython_out.close()
 
 
+class JupyterImagePlottingContext(PlottingContextBase):
+    """Render Matplotlib figures into a persistent Jupyter image widget."""
+
+    supports_update = False
+    """The Matplotlib inline backend cannot update artists in-place.
+
+    However, the rendered PNG is replaced in an existing widget, avoiding the
+    flicker caused by clearing and recreating notebook output.
+    """
+
+    def __enter__(self):
+        if self.initial_plot:
+            import matplotlib.pyplot as plt
+            from IPython.display import display
+            from ipywidgets import Image
+
+            # Avoid accumulating figures from previous plots.
+            plt.close("all")
+
+            # Keep this widget alive across successive plot updates.
+            self._image_widget = Image(value=b"", format="png")
+
+            if self.show:
+                display(self._image_widget)
+
+        return self
+
+    def __exit__(self, *exc):
+        import matplotlib.pyplot as plt
+
+        # Let the base class apply its usual finalization, e.g. layout.
+        super().__exit__(*exc)
+
+        if self.show and self.fig is not None:
+            # savefig() forces a draw if necessary.
+            buffer = io.BytesIO()
+            self.fig.savefig(
+                buffer, format="png", dpi=self.fig.dpi, bbox_inches="tight"
+            )
+
+            # Update the existing notebook widget instead of clearing notebook
+            # output and displaying a completely new inline figure.
+            self._image_widget.value = buffer.getvalue()
+
+        # Prevent Matplotlib figures from accumulating in memory.
+        if self.fig is not None:
+            plt.close(self.fig)
+
+    def close(self):
+        """Close the plotting context and its notebook widget."""
+        super().close()
+
+        with contextlib.suppress(Exception):
+            self._image_widget.close()
+
+
 def get_plotting_context(
     context=None, title: str | None = None, show: bool = True
 ) -> PlottingContextBase:
@@ -786,11 +860,11 @@ def get_plotting_context(
             # special context to support the `inline` backend
             try:
                 from IPython.display import display  # noqa: F401
-                from ipywidgets import Output  # noqa: F401
+                from ipywidgets import Image  # noqa: F401
             except ImportError:
                 context_class: type[PlottingContextBase] = BasicPlottingContext
             else:
-                context_class = JupyterPlottingContext
+                context_class = JupyterImagePlottingContext
 
         else:
             # standard context for all other backends

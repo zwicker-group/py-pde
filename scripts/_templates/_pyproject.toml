@@ -25,7 +25,7 @@ dependencies = $INSTALL_REQUIRES
 
 [project.optional-dependencies]
 io = ["$h5py", "$pandas", "$av", "$py_modelrunner"]
-interactive = ["$napari", "$ipywidgets"]
+interactive = ["$napari", "$ipython", "$ipywidgets"]
 mpi = ["$numba_mpi", "$mpi4py"]
 
 [project.urls]
