@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 def make_corner_point_setter_2d(
     grid: CartesianGrid, *, backend: NumbaBackend | None = None
 ) -> Callable[[NumericArray], None]:
-    """Make a helper function that sets the virtual corner points of a 2d field.
+    """Make a helper function that sets the virtual corner points of a 2D field.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -82,7 +82,7 @@ def make_corner_point_setter_2d(
 def _make_laplace_numba_1d(
     grid: CartesianGrid, *, backend: NumbaBackend | None = None
 ) -> NumbaOperatorImplType:
-    """Make a 1d Laplace operator using numba compilation.
+    """Make a 1D Laplace operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -113,7 +113,7 @@ def _make_laplace_numba_2d(
     backend: NumbaBackend,
     corner_weight: float | None = None,
 ) -> NumbaOperatorImplType:
-    """Make a 2d Laplace operator using numba compilation.
+    """Make a 2D Laplace operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -233,7 +233,7 @@ def _make_laplace_numba_3d(
 def _make_laplace_numba_spectral_1d(
     grid: CartesianGrid, *, backend: NumbaBackend | None = None
 ) -> NumbaOperatorImplType:
-    """Make a 1d spectral Laplace operator using numba compilation.
+    """Make a 1D spectral Laplace operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -283,7 +283,7 @@ def _make_laplace_numba_spectral_1d(
 def _make_laplace_numba_spectral_2d(
     grid: CartesianGrid, *, backend: NumbaBackend | None = None
 ) -> NumbaOperatorImplType:
-    """Make a 2d spectral Laplace operator using numba compilation.
+    """Make a 2D spectral Laplace operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -390,7 +390,7 @@ def _make_gradient_numba_1d(
     *,
     backend: NumbaBackend | None = None,
 ) -> NumbaOperatorImplType:
-    """Make a 1d gradient operator using numba compilation.
+    """Make a 1D gradient operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -433,7 +433,7 @@ def _make_gradient_numba_2d(
     *,
     backend: NumbaBackend,
 ) -> NumbaOperatorImplType:
-    """Make a 2d gradient operator using numba compilation.
+    """Make a 2D gradient operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -591,7 +591,7 @@ def make_gradient(
 def _make_gradient_squared_numba_1d(
     grid: CartesianGrid, central: bool = True, *, backend: NumbaBackend | None = None
 ) -> NumbaOperatorImplType:
-    """Make a 1d squared gradient operator using numba compilation.
+    """Make a 1D squared gradient operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -642,7 +642,7 @@ def _make_gradient_squared_numba_2d(
     *,
     backend: NumbaBackend,
 ) -> NumbaOperatorImplType:
-    """Make a 2d squared gradient operator using numba compilation.
+    """Make a 2D squared gradient operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -816,7 +816,7 @@ def _make_divergence_numba_1d(
     *,
     backend: NumbaBackend | None = None,
 ) -> NumbaOperatorImplType:
-    """Make a 1d divergence operator using numba compilation.
+    """Make a 1D divergence operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -858,7 +858,7 @@ def _make_divergence_numba_2d(
     *,
     backend: NumbaBackend,
 ) -> NumbaOperatorImplType:
-    """Make a 2d divergence operator using numba compilation.
+    """Make a 2D divergence operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):

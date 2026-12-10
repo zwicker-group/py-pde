@@ -352,7 +352,7 @@ def test_nematic_plotting_2d(transpose, rng):
 
 
 def test_nematic_data_unsupported_grids():
-    """Test that nematic data is only supported for 2d Cartesian grids."""
+    """Test that nematic data is only supported for 2D Cartesian grids."""
     with pytest.raises(DimensionError):
         Tensor2Field(UnitGrid([3])).get_nematic_data()
     with pytest.raises(DimensionError):

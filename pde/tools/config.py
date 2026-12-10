@@ -657,7 +657,7 @@ with config.changed_mode(node="insert", leaf="insert"):
     config["operators.cartesian.laplacian_2d_corner_weight"] = Parameter(
         value=0.0,
         cls=float,
-        description="Weighting factor for the corner points of the 2d cartesian "
+        description="Weighting factor for the corner points of the 2D cartesian "
         "Laplacian stencil. The standard value is zero, corresponding to the "
         "traditional 5-point stencil. Alternative choices are 1/2 (Oono-Puri stencil) "
         "and 1/3 (Patra-Karttunen or Mehrstellen stencil); see "

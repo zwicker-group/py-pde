@@ -60,7 +60,7 @@ class Tensor2Field(DataFieldBase):
             grid (:class:`~pde.grids.base.GridBase`):
                 Grid defining the space on which this field is defined
             expressions (list of str):
-                A 2d list of mathematical expression, one for each component of the
+                A 2D list of mathematical expression, one for each component of the
                 tensor field. The expressions determine the values as a function of the
                 position on the grid. The expressions may contain standard mathematical
                 functions and they may depend on the axes labels of the grid.
@@ -530,7 +530,7 @@ class Tensor2Field(DataFieldBase):
             dict: Information useful for plotting a nematic field
         """
         if not isinstance(self.grid, CartesianGrid) or self.grid.dim != 2:
-            msg = "Nematic data is only available for 2d Cartesian grids"
+            msg = "Nematic data is only available for 2D Cartesian grids"
             raise DimensionError(msg)
         if self.is_complex:
             self._logger.warning("Only the real part of complex data is shown")
@@ -582,7 +582,7 @@ class Tensor2Field(DataFieldBase):
                 function of all subplots.
 
         Returns:
-            2d list of :class:`PlotReference`: Instances that contain information
+            2D list of :class:`PlotReference`: Instances that contain information
             to update all the plots with new data later.
         """
         # create all the subpanels

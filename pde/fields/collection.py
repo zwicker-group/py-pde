@@ -813,7 +813,7 @@ class FieldCollection(FieldBase):
             position (dict):
                 Determines the location of the slice using a dictionary supplying
                 coordinate values for a subset of axes. Axes not mentioned in the
-                dictionary are retained and form the slice. For instance, in a 2d
+                dictionary are retained and form the slice. For instance, in a 2D
                 Cartesian grid, `position = {'x': 1}` slices along the y-direction at
                 x=1. Additionally, the special positions 'low', 'mid', and 'high' are
                 supported to reference relative positions along the axis.
@@ -981,7 +981,7 @@ class FieldCollection(FieldBase):
         vmax: float | list[float | None] | None = None,
         **kwargs,
     ) -> PlotReference:
-        r"""Visualize fields by mapping to different color channels in 2d density plot.
+        r"""Visualize fields by mapping to different color channels in 2D density plot.
 
         Args:
             ax (:class:`matplotlib.axes.Axes`):
@@ -1086,7 +1086,7 @@ class FieldCollection(FieldBase):
         legend: bool = False,
         **kwargs,
     ) -> PlotReference:
-        r"""Visualize 1d fields using a combined line plot.
+        r"""Visualize 1D fields using a combined line plot.
 
         Args:
             ax (:class:`matplotlib.axes.Axes`):

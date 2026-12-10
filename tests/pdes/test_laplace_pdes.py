@@ -14,7 +14,7 @@ from pde.pdes import (
 
 
 def test_pde_poisson_solver_1d():
-    """Test the poisson solver on 1d grids."""
+    """Test the poisson solver on 1D grids."""
     # solve Laplace's equation
     grid = UnitGrid([4])
     res = solve_laplace_equation(grid, bc={"x-": {"value": -1}, "x+": {"value": 3}})
@@ -45,7 +45,7 @@ def test_pde_poisson_solver_1d():
 
 
 def test_pde_poisson_solver_2d():
-    """Test the poisson solver on 2d grids."""
+    """Test the poisson solver on 2D grids."""
     grid = CartesianGrid([[0, 2 * np.pi]] * 2, 16)
     bcs = {"x": {"value": "sin(y)"}, "y": {"value": "sin(x)"}}
 

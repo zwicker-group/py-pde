@@ -220,7 +220,7 @@ def test_boundaries_property():
 
 @pytest.mark.parametrize("periodic", [True, False])
 def test_boundaries_setter_1d(periodic, rng):
-    """Test BoundariesSetter class for 1d grids."""
+    """Test BoundariesSetter class for 1D grids."""
 
     def setter(data, args=None):
         if periodic:
@@ -243,7 +243,7 @@ def test_boundaries_setter_1d(periodic, rng):
 
 
 def test_boundaries_setter_2d(rng):
-    """Test BoundariesSetter class for 2d grids."""
+    """Test BoundariesSetter class for 2D grids."""
 
     def setter(data, args=None):
         data[0, :] = data[1, :]  # Neumann

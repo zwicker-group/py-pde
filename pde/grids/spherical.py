@@ -298,7 +298,7 @@ class SphericalSymGridBase(GridBase, metaclass=ABCMeta):
         fill_value: float = 0,
         masked: bool = True,
     ) -> dict[str, Any]:
-        """Return a 2d-image of the data.
+        """Return a 2D-image of the data.
 
         Args:
             data (:class:`~numpy.ndarray`):

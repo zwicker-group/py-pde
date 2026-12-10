@@ -62,7 +62,7 @@ class CahnHilliardPDE(PDEBase):
         """
         super().__init__()
 
-        self.interface_width = interface_width
+        self.interface_width = float(interface_width)
         self.bc_c: BoundariesData = set_default_bc(bc_c, self.default_bc_c)
         self.bc_mu: BoundariesData = set_default_bc(bc_mu, self.default_bc_mu)
 

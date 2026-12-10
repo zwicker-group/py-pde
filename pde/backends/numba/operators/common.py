@@ -67,7 +67,7 @@ def make_derivative(
 
         @jit(backend=backend)
         def diff(arr: NumericArray, out: NumericArray) -> None:
-            """Calculate derivative of 1d array `arr`"""
+            """Calculate derivative of 1D array `arr`"""
             for i in range(1, shape[0] + 1):
                 if method == "central":
                     out[i - 1] = (arr[i + 1] - arr[i - 1]) / (2 * dx)
@@ -80,7 +80,7 @@ def make_derivative(
 
         @jit(backend=backend)
         def diff(arr: NumericArray, out: NumericArray) -> None:
-            """Calculate derivative of 2d array `arr`"""
+            """Calculate derivative of 2D array `arr`"""
             for i in range(1, shape[0] + 1):
                 for j in range(1, shape[1] + 1):
                     arr_l = arr[i - di, j - dj]
@@ -158,7 +158,7 @@ def make_derivative2(
 
         @jit(backend=backend)
         def diff(arr: NumericArray, out: NumericArray) -> None:
-            """Calculate derivative of 1d array `arr`"""
+            """Calculate derivative of 1D array `arr`"""
             for i in range(1, shape[0] + 1):
                 out[i - 1] = (arr[i + 1] - 2 * arr[i] + arr[i - 1]) * scale
 
@@ -166,7 +166,7 @@ def make_derivative2(
 
         @jit(backend=backend)
         def diff(arr: NumericArray, out: NumericArray) -> None:
-            """Calculate derivative of 2d array `arr`"""
+            """Calculate derivative of 2D array `arr`"""
             for i in range(1, shape[0] + 1):
                 for j in range(1, shape[1] + 1):
                     arr_l = arr[i - di, j - dj]

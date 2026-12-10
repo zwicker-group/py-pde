@@ -241,7 +241,7 @@ def make_single_interpolator(
 
             Args:
                 data (:class:`~numpy.ndarray`):
-                    A 1d array of valid values at the grid points
+                    A 1D array of valid values at the grid points
                 point (:class:`~numpy.ndarray`):
                     Coordinates of a single point in the grid coordinate system
 
@@ -273,7 +273,7 @@ def make_single_interpolator(
 
             Args:
                 data (:class:`~numpy.ndarray`):
-                    A 2d array of valid values at the grid points
+                    A 2D array of valid values at the grid points
                 point (:class:`~numpy.ndarray`):
                     Coordinates of a single point in the grid coordinate system
 
@@ -313,7 +313,7 @@ def make_single_interpolator(
 
             Args:
                 data (:class:`~numpy.ndarray`):
-                    A 2d array of valid values at the grid points
+                    A 2D array of valid values at the grid points
                 point (:class:`~numpy.ndarray`):
                     Coordinates of a single point in the grid coordinate system
 
