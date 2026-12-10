@@ -8,6 +8,7 @@ from __future__ import annotations
 import functools
 import json
 from abc import ABCMeta, abstractmethod
+from collections.abc import Sequence
 from inspect import isabstract
 from typing import TYPE_CHECKING, Any, Literal, Self, TypeVar
 
@@ -16,7 +17,7 @@ import numpy as np
 from ..grids.base import DimensionError, DomainError, GridBase, discretize_interval
 from ..tools.cache import cached_method
 from ..tools.docstrings import fill_in_docstring
-from ..tools.misc import number_array
+from ..tools.misc import number, number_array
 from ..tools.plotting import PlotReference, indicate_axes_periodicity, plot_on_axes
 from ..tools.spectral import CorrelationType, make_correlated_noise
 from .base import FieldBase, RankError
@@ -1637,3 +1638,54 @@ def _prepare_vector_data(
     data["shape"] = data["data_x"].shape
     data["size"] = data["data_x"].size
     return data
+
+
+def _parse_consts(
+    consts: dict[str, NumberOrArray | DataFieldBase] | None,
+    *,
+    grid: GridBase | None = None,
+) -> dict[str, NumberOrArray]:
+    """Convert named constants to scalar numbers or discretized arrays.
+
+    Args:
+        consts (dict):
+            Mapping of names to scalar numbers, arrays, or data fields. ``None`` is
+            interpreted as an empty mapping.
+        grid (:class:`~pde.grids.base.GridBase`):
+            Optional grid used to validate discretized values.
+
+    Returns:
+        dict: Mapping of names to scalar numbers or numerical arrays.
+
+    Raises:
+        ValueError: If an array has a shape incompatible with the grid.
+    """
+    if consts is None:
+        return {}
+
+    res: dict[str, NumberOrArray] = {}
+    for key, value in consts.items():
+        if isinstance(value, DataFieldBase):
+            # value is a discretized field
+            if grid:
+                grid.assert_grid_compatible(value.grid)
+            res[key] = value.data
+
+        elif isinstance(value, (np.ndarray, Sequence)):
+            # value is a discretized array
+            value = np.asanyarray(value)
+            if grid:
+                dim = grid.num_axes
+                if value.shape[-dim:] != grid.shape:
+                    msg = (
+                        f"Supplied data shape {value.shape} is incompatible with grid "
+                        f"shape {grid.shape}"
+                    )
+                    raise ValueError(msg)
+            res[key] = value
+
+        else:
+            # value should be a scalar number
+            res[key] = number(value)
+
+    return res

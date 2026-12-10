@@ -13,7 +13,7 @@ import numpy as np
 from ..grids import CartesianGrid, UnitGrid
 from ..grids.base import DimensionError, DomainError, GridBase
 from ..tools.docstrings import fill_in_docstring
-from .datafield_base import DataFieldBase
+from .datafield_base import DataFieldBase, _parse_consts
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -39,7 +39,7 @@ class ScalarField(DataFieldBase):
         expression: str,
         *,
         user_funcs: dict[str, Callable] | None = None,
-        consts: dict[str, NumberOrArray] | None = None,
+        consts: dict[str, NumberOrArray | DataFieldBase] | None = None,
         label: str | None = None,
         dtype: DTypeLike | None = None,
     ) -> ScalarField:
@@ -72,21 +72,21 @@ class ScalarField(DataFieldBase):
         """
         from ..tools.expressions import ScalarExpression
 
+        # prepare the constants
+        consts_arr = _parse_consts(consts, grid=grid)
         if "cartesian" in str(expression):
             # support Cartesian coordinates via a special constant
-            if consts is None:
-                consts = {}
-            if "cartesian" not in consts:
+            if "cartesian" not in consts_arr:
                 coords_cart = grid.point_to_cartesian(grid.cell_coords)
-                consts["cartesian"] = np.moveaxis(coords_cart, -1, 0)
-            assert "cartesian" in consts
+                consts_arr["cartesian"] = np.moveaxis(coords_cart, -1, 0)
+            assert "cartesian" in consts_arr
 
         # parse the expression
         expr = ScalarExpression(
             expression=expression,
             signature=grid.axes,
             user_funcs=user_funcs,
-            consts=consts,
+            consts=consts_arr,
             repl=grid.c._axes_alt_repl,
             allow_indexed=True,
         )

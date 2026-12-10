@@ -17,6 +17,7 @@ from .pde import PDE
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
+    from ..fields.datafield_base import DataFieldBase
     from ..grids.boundaries.axes import BoundariesData
     from ..tools.typing import ArrayLike, Number, NumberOrArray, PostStepHook
 
@@ -44,7 +45,7 @@ class ReactionDiffusionPDE(PDE):
         bc_ops: dict[str, BoundariesData] | None = None,
         post_step_hook: PostStepHook | None = None,
         user_funcs: dict[str, Callable] | None = None,
-        consts: dict[str, NumberOrArray] | None = None,
+        consts: dict[str, NumberOrArray | DataFieldBase] | None = None,
         noise: ArrayLike | dict[str, NumberOrArray] = 0,
         rng: np.random.Generator | None = None,
     ):

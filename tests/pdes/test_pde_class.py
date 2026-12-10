@@ -549,16 +549,15 @@ def test_pde_consts():
     eq = PDE({"a": "laplace(b)"}, consts={"b": field})
     np.testing.assert_allclose(eq.evolution_rate(field).data, 0)
 
+    eq = PDE({"a": "laplace(b)"}, consts={"b": field.data})
+    np.testing.assert_allclose(eq.evolution_rate(field).data, 0)
+
     eq = PDE({"a": "laplace(b)"}, consts={"b": 3})
     with pytest.raises(
         AttributeError
         if os.environ.get("NUMBA_DISABLE_JIT", "0") == "1"
         else nb.TypingError
     ):
-        eq.evolution_rate(field)
-
-    eq = PDE({"a": "laplace(b)"}, consts={"b": field.data})
-    with pytest.raises(TypeError):
         eq.evolution_rate(field)
 
 

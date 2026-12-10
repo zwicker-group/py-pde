@@ -15,7 +15,7 @@ import numpy as np
 
 from ..backends import get_backend
 from ..fields import FieldCollection, VectorField
-from ..fields.datafield_base import DataFieldBase
+from ..fields.datafield_base import DataFieldBase, _parse_consts
 from ..grids.boundaries import set_default_bc
 from ..grids.boundaries.local import BCDataError
 from ..pdes.base import SDEBase
@@ -76,7 +76,7 @@ class PDE(SDEBase):
         bc_ops: dict[str, BoundariesData] | None = None,
         post_step_hook: PostStepHook | None = None,
         user_funcs: dict[str, Callable] | None = None,
-        consts: dict[str, NumberOrArray] | None = None,
+        consts: dict[str, NumberOrArray | DataFieldBase] | None = None,
         noise: ArrayLike | Mapping[str, NumberOrArray | str] = 0,
         noise_interpretation: str = "ito",
         rng: np.random.Generator | None = None,
@@ -196,8 +196,9 @@ class PDE(SDEBase):
             rhs = dict(rhs)
         for name in rhs:
             self._check_identifier(name)
-        if consts is None:
-            consts = {}
+        self.consts: dict[str, NumberOrArray] = _parse_consts(consts)
+        # create placeholder dictionary of constants that will be specified later
+        consts_d: dict[str, NumberOrArray] = dict.fromkeys(self.consts, 0)
 
         # turn the expression strings into sympy expressions
         self._rhs_expr, self._operators = {}, {}
@@ -212,8 +213,6 @@ class PDE(SDEBase):
                 if rhs_item != rhs_item_old:
                     self._logger.info("Transformed expression to `%s`", rhs_item)
 
-            # create placeholder dictionary of constants that will be specified later
-            consts_d: dict[str, NumberOrArray] = dict.fromkeys(consts, 0)
             rhs_expr = ScalarExpression(
                 rhs_item,
                 user_funcs=user_funcs,
@@ -240,7 +239,6 @@ class PDE(SDEBase):
         if noise_exprs is not None:
             self._noise_expr = {}
             for var, noise_item in noise_exprs.items():
-                consts_d = dict.fromkeys(consts, 0)
                 noise_expr = ScalarExpression(
                     noise_item,
                     user_funcs=user_funcs,
@@ -268,7 +266,6 @@ class PDE(SDEBase):
         # set public instance attributes
         self.rhs = rhs
         self.variables = tuple(rhs.keys())
-        self.consts = consts
         self.explicit_time_dependence = explicit_time_dependence
         self.complex_valued = complex_valued
 
@@ -669,24 +666,22 @@ class PDE(SDEBase):
         for name, value in self.consts.items():
             # check whether the constant has a supported value
             if np.isscalar(value):
-                pass  # this simple case is fine
-            elif isinstance(value, DataFieldBase):
-                # constant is a field, which might need to be split in MPI simulation
+                value_arr: NumberOrArray = value  # this simple case is fine
+            elif isinstance(value, np.ndarray):
+                # constant is a numpy array
                 if state.grid._mesh is not None:
-                    value.grid.assert_grid_compatible(state.grid._mesh.basegrid)
-                    value = state.grid._mesh.split_field_data_mpi(value.data)
+                    value_arr = state.grid._mesh.split_field_data_mpi(value)
                 else:
-                    value.grid.assert_grid_compatible(state.grid)
-                    value = value.data  # just keep the actual discretized data
+                    value_arr = value  # just keep the actual discretized data
             else:
                 msg = f"Constant has unsupported type {value.__class__}"
                 raise TypeError(msg)
 
             for rhs in self._rhs_expr.values():
-                rhs.consts[name] = value
+                rhs.consts[name] = value_arr
             if self._noise_expr is not None:
                 for noise_expr in self._noise_expr.values():
-                    noise_expr.consts[name] = value
+                    noise_expr.consts[name] = value_arr
 
         # obtain functions used in the expression
         ops_general: dict[str, Callable] = {}

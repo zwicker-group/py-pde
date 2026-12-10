@@ -402,7 +402,7 @@ class FieldCollection(FieldBase):
         expressions: Sequence[str],
         *,
         user_funcs: dict[str, Callable] | None = None,
-        consts: dict[str, NumberOrArray] | None = None,
+        consts: dict[str, NumberOrArray | DataFieldBase] | None = None,
         label: str | None = None,
         labels: Sequence[str] | None = None,
         dtype: DTypeLike | None = None,
