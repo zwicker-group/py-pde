@@ -794,13 +794,17 @@ class SteadyStateTracker(TrackerBase):
         self.atol = atol
         self.rtol = rtol
         self.evolution_rate = evolution_rate
-        self.progress = progress
 
-        self._progress_bar: Any = None
-        self._pbar_offset: float = 0  # required for calculating progress
         self._last_data: NumericArray | None = None
         self._last_time: float | None = None
         self._best_rate_max: float | None = None
+
+        # deal with the progress bar
+        self.progress = progress
+        if self.progress:
+            pb_cls = get_progress_bar_class()
+            self._pbar_offset: float | None = None
+            self._progress_bar = pb_cls(total=100, bar_format=self.progress_bar_format)
 
     def handle(self, field: FieldBase, t: float) -> None:
         """Handle data supplied to this tracker.
@@ -853,20 +857,16 @@ class SteadyStateTracker(TrackerBase):
         if self.progress:
             # show progress of the convergence
             if self._best_rate_max is None:
-                # initialize the progress bar
-                pb_cls = get_progress_bar_class()
-                self._pbar_offset = np.log10(rate_abs_max)
-                self._progress_bar = pb_cls(
-                    total=self._pbar_offset - np.log10(self.atol),
-                    bar_format=self.progress_bar_format,
-                )
+                # initialize the progress bar with estimated maximal deviation
                 self._best_rate_max = rate_abs_max
+                self._pbar_offset = np.log10(rate_abs_max)
+                self._progress_bar.reset(total=self._pbar_offset - np.log10(self.atol))
 
             elif rate_abs_max < self._best_rate_max:
-                # update progress bar if simulation got closer to convergence
+                # update progress bar if rate decreased
+                self._best_rate_max = rate_abs_max
                 self._progress_bar.n = self._pbar_offset - np.log10(rate_abs_max)
                 self._progress_bar.refresh()
-                self._best_rate_max = rate_abs_max
 
 
 class WalltimeTracker(TrackerBase):
