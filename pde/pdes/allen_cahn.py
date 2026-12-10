@@ -61,8 +61,8 @@ class AllenCahnPDE(PDEBase):
         """
         super().__init__()
 
-        self.interface_width = interface_width
-        self.mobility = mobility
+        self.interface_width = float(interface_width)
+        self.mobility = float(mobility)
         self.bc = set_default_bc(bc, self.default_bc)
 
     @property

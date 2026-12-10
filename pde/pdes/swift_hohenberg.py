@@ -67,9 +67,9 @@ class SwiftHohenbergPDE(PDEBase):
         """
         super().__init__()
 
-        self.rate = rate
-        self.kc2 = kc2
-        self.delta = delta
+        self.rate = float(rate)
+        self.kc2 = float(kc2)
+        self.delta = float(delta)
         self.bc = set_default_bc(bc, self.default_bc)
         self.bc_lap = self.bc if bc_lap is None else bc_lap
 

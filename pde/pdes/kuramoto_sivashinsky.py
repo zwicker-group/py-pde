@@ -74,7 +74,7 @@ class KuramotoSivashinskyPDE(SDEBase):
         """
         super().__init__(noise=noise, rng=rng)
 
-        self.nu = nu
+        self.nu = float(nu)
         self.bc = set_default_bc(bc, self.default_bc)
         self.bc_lap = self.bc if bc_lap is None else bc_lap
 
