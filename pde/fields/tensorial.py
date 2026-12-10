@@ -14,7 +14,7 @@ from ..grids.cartesian import CartesianGrid
 from ..tools.docstrings import fill_in_docstring
 from ..tools.misc import get_common_dtype
 from ..tools.plotting import PlotReference, plot_on_figure
-from .datafield_base import DataFieldBase, _prepare_vector_data
+from .datafield_base import DataFieldBase, _parse_consts, _prepare_vector_data
 from .scalar import ScalarField
 from .vectorial import VectorField
 
@@ -47,7 +47,7 @@ class Tensor2Field(DataFieldBase):
         expressions: Sequence[Sequence[str]],
         *,
         user_funcs: dict[str, Callable] | None = None,
-        consts: dict[str, NumberOrArray] | None = None,
+        consts: dict[str, NumberOrArray | DataFieldBase] | None = None,
         label: str | None = None,
         dtype: DTypeLike | None = None,
     ) -> Tensor2Field:
@@ -98,14 +98,14 @@ class Tensor2Field(DataFieldBase):
             )
             raise DimensionError(msg)
 
+        # prepare the constants
+        consts_arr = _parse_consts(consts, grid=grid)
         if any("cartesian" in str(expression) for expression in expressions):
             # support Cartesian coordinates via a special constant
-            if consts is None:
-                consts = {}
-            if "cartesian" not in consts:
+            if "cartesian" not in consts_arr:
                 coords_cart = grid.point_to_cartesian(grid.cell_coords)
-                consts["cartesian"] = np.moveaxis(coords_cart, -1, 0)
-            assert "cartesian" in consts
+                consts_arr["cartesian"] = np.moveaxis(coords_cart, -1, 0)
+            assert "cartesian" in consts_arr
 
         # obtain the coordinates of the grid points
         points = [grid.cell_coords[..., i] for i in range(grid.num_axes)]
@@ -118,7 +118,7 @@ class Tensor2Field(DataFieldBase):
                     expressions[i][j],
                     signature=grid.axes,
                     user_funcs=user_funcs,
-                    consts=consts,
+                    consts=consts_arr,
                     repl=grid.c._axes_alt_repl,
                     allow_indexed=True,
                 )

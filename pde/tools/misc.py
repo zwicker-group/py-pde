@@ -362,9 +362,6 @@ def number_array(
     Returns:
         :class:`~numpy.ndarray`: An array with the correct dtype
     """
-    if np.__version__.startswith("1") and copy is None:
-        copy = False  # fall-back for numpy 1
-
     if dtype is None:
         # dtype needs to be determined automatically
         try:
