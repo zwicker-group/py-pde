@@ -215,7 +215,7 @@ class NumbaBackend(NumpyBackend):
         np_idx = bc._get_value_cell_index(with_ghost_cells=False)
         vp_value = make_virtual_point_evaluator(bc)
 
-        if bc.grid.num_axes == 1:  # 1d grid
+        if bc.grid.num_axes == 1:  # 1D grid
 
             @register_jitable
             def ghost_cell_setter(
@@ -229,7 +229,7 @@ class NumbaBackend(NumpyBackend):
                 else:
                     data_full[..., vp_idx] = val
 
-        elif bc.grid.num_axes == 2:  # 2d grid
+        elif bc.grid.num_axes == 2:  # 2D grid
             if bc.axis == 0:
                 num_y = bc.grid.shape[1]
 

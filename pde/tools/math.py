@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 
 class SmoothData1D:
-    """Allows smoothing data in 1d using a Gaussian kernel of defined width.
+    """Allows smoothing data in 1D using a Gaussian kernel of defined width.
 
     The data is given a pairs of `x` and `y`, the assumption being that there is
     an underlying relation `y = f(x)`.

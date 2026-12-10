@@ -1095,7 +1095,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         ylim: tuple[float, float] | None = None,
         **kwargs,
     ) -> PlotReference:
-        r"""Visualize a field using a 1d line plot.
+        r"""Visualize a field using a 1D line plot.
 
         Args:
             ax (:class:`matplotlib.axes.Axes`):
@@ -1176,7 +1176,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         transpose: bool = False,
         **kwargs,
     ) -> PlotReference:
-        r"""Visualize a field using a 2d density plot.
+        r"""Visualize a field using a 2D density plot.
 
         Args:
             ax (:class:`matplotlib.axes.Axes`):
@@ -1281,7 +1281,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         max_points: int | None = 16,
         **kwargs,
     ) -> PlotReference:
-        r"""Visualize a field using a 2d vector plot.
+        r"""Visualize a field using a 2D vector plot.
 
         Args:
             ax (:class:`matplotlib.axes.Axes`):
@@ -1594,7 +1594,7 @@ def _prepare_vector_data(
     transpose: bool = False,
     max_points: int | None = None,
 ) -> dict[str, Any]:
-    """Adjust data of a 2d vector plot and add information about its shape.
+    """Adjust data of a 2D vector plot and add information about its shape.
 
     Args:
         data (dict):
@@ -1631,7 +1631,7 @@ def _prepare_vector_data(
                 elif axis == 1:
                     data["y"] = data["y"][idx_i]
                 else:
-                    msg = "Only supports 2d grids"
+                    msg = "Only supports 2D grids"
                     raise RuntimeError(msg)
 
     data["shape"] = data["data_x"].shape

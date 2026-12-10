@@ -1074,7 +1074,7 @@ class GridBase(metaclass=ABCMeta):
         raise NotImplementedError
 
     def get_image_data(self, data: NumericArray) -> dict[str, Any]:
-        """Return a 2d-image of the data.
+        """Return a 2D-image of the data.
 
         Args:
             data (:class:`~numpy.ndarray`):

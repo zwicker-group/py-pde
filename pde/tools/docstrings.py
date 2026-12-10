@@ -51,7 +51,7 @@ DOCSTRING_REPLACEMENTS = {
         """,
     # plot_quantities and plot_scale are deprecated since 2026-07-10
     "ARG_PLOT_QUANTITIES": """
-        A 2d list of quantities that are shown in a rectangular arrangement.
+        A 2D list of quantities that are shown in a rectangular arrangement.
         If `quantities` is a simple list, the panels will be rendered as a
         single row.
         Each panel is defined by a dictionary, where the mandatory item 'source'

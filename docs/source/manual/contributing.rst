@@ -71,7 +71,7 @@ the respective backend.
 The data layout of field classes (subclasses of :class:`~pde.fields.base.FieldBase`) was
 chosen to allow for a simple decomposition of different fields and tensor components.
 Consequently, data is laid out in memory such that spatial indices are last.
-For instance, the data of a vector field ``field`` defined on a 2d Cartesian grid will
+For instance, the data of a vector field ``field`` defined on a 2D Cartesian grid will
 have three dimensions and can be accessed as ``field.data[vector_component, x, y]``,
 where ``vector_component`` is either 0 or 1.
 Note that :class:`~pde.fields.collection.FieldCollection` linearizes all vector- and

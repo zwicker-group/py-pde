@@ -83,13 +83,15 @@ class CartesianGrid(GridBase):
         """
         bounds_arr: NumericArray = np.array(bounds, ndmin=1, dtype=np.double)
         if bounds_arr.shape == (2,):
+            bounds_2d = [(0, b) for b in bounds]
             msg = (
-                "`bounds with shape (2,) are ambiguous. Either use shape (1, 2) to set "
-                "up a 1d system with two bounds or shape (2, 1) for a 2d system with "
-                "only the upper bounds specified"
+                f"`bounds with shape (2,) are ambiguous. Either use [{bounds}] to set "
+                f"up a 1D system or {bounds_2d} for a 2D system with only the upper "
+                "bounds specified."
             )
             raise ValueError(msg)
 
+        # set the coordinate bounds
         if bounds_arr.ndim == 1 or bounds_arr.shape[1] == 1:
             # only set the upper bounds
             bounds_arr = np.atleast_1d(np.squeeze(bounds_arr))
@@ -102,6 +104,8 @@ class CartesianGrid(GridBase):
         else:
             msg = f"Do not know how to interpret shape {bounds_arr.shape} for bounds"
             raise ValueError(msg)
+        if self.volume == 0:
+            self._logger.warning("Cartesian grid has vanishing volume")
 
         # handle the shape array
         shape = _check_shape(shape)
@@ -396,7 +400,7 @@ class CartesianGrid(GridBase):
         elif self.dim == 3:
             image_data = data[:, :, self.shape[-1] // 2]
         else:
-            msg = "Creating images is only implemented for 2d and 3d grids"
+            msg = "Creating images is only implemented for 2D and 3d grids"
             raise NotImplementedError(msg)
 
         extent: list[float] = []

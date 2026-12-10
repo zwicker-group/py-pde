@@ -176,7 +176,7 @@ def test_insert_scalar(grid, backend, rng):
 
 
 def test_insert_1d(rng):
-    """Test the `insert` method for 1d systems."""
+    """Test the `insert` method for 1D systems."""
     grid = UnitGrid([2], periodic=True)
     f = ScalarField(grid)
     g = f.copy()
@@ -358,7 +358,7 @@ def test_interpolation_mutable():
 
 
 def test_boundary_interpolation_1d():
-    """Test boundary interpolation for 1d fields."""
+    """Test boundary interpolation for 1D fields."""
     grid = UnitGrid([5])
     field = ScalarField(grid, np.arange(grid.shape[0]))
 
@@ -376,7 +376,7 @@ def test_boundary_interpolation_1d():
 
 
 def test_boundary_interpolation_2d(rng):
-    """Test boundary interpolation for 2d fields."""
+    """Test boundary interpolation for 2D fields."""
     grid = CartesianGrid([[0.1, 0.3], [-2, 3]], [3, 3])
     field = ScalarField.random_normal(grid, rng=rng)
 
@@ -411,7 +411,7 @@ def test_numpy_ufuncs(rng):
 
 
 def test_plotting_1d(rng):
-    """Test plotting of 1d scalar fields."""
+    """Test plotting of 1D scalar fields."""
     grid = UnitGrid([3])
     field = ScalarField.random_uniform(grid, 0.1, 0.9, rng=rng)
 
@@ -420,7 +420,7 @@ def test_plotting_1d(rng):
 
 
 def test_plotting_2d(rng):
-    """Test plotting of 2d scalar fields."""
+    """Test plotting of 2D scalar fields."""
     grid = UnitGrid([3, 3])
     field = ScalarField.random_uniform(grid, 0.1, 0.9, rng=rng)
 
@@ -578,7 +578,7 @@ def test_field_split(decomp, rng):
 
 
 def test_field_corner_interpolation_2d():
-    """Test corner interpolation for a 2d field."""
+    """Test corner interpolation for a 2D field."""
     f = ScalarField(UnitGrid([1, 1]), 0)
     bc = {
         "x-": {"value": -1},

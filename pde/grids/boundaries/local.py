@@ -95,15 +95,15 @@ class BCDataError(ValueError):
 def _get_arr_1d(
     arr, idx: tuple[int, ...], axis: int
 ) -> tuple[NumericArray, int, tuple]:
-    """Extract the 1d array along axis at point idx.
+    """Extract the 1D array along axis at point idx.
 
     Args:
         arr (:class:`~numpy.ndarray`): The full data array
         idx (tuple): An index into the data array
-        axis (int): The axis along which the 1d array will be extracted
+        axis (int): The axis along which the 1D array will be extracted
 
     Returns:
-        tuple: a tuple (arr_1d, i, bc_i), where `arr_1d` is the 1d array, `i` is
+        tuple: a tuple (arr_1d, i, bc_i), where `arr_1d` is the 1D array, `i` is
         the index `i` into this array marking the current point and `bc_i` are
         the remaining components of `idx`, which locate the point in the
         orthogonal directions. Consequently, `i = idx[axis]` and
@@ -1680,7 +1680,7 @@ class ConstBC1stOrderBase(ConstBCBase):
                 msg = "Index `idx` can only be deduced for grids with a single axis."
                 raise ValueError(msg)
 
-        # extract the 1d array
+        # extract the 1D array
         arr_1d, _, bc_idx = _get_arr_1d(arr, idx, axis=self.axis)
 
         # calculate necessary constants
@@ -2085,7 +2085,7 @@ class ConstBC2ndOrderBase(ConstBCBase):
                 msg = "Index can only be deduced for grids with a single axis."
                 raise ValueError(msg)
 
-        # extract the 1d array
+        # extract the 1D array
         arr_1d, _, bc_idx = _get_arr_1d(arr, idx, axis=self.axis)
 
         # calculate necessary constants

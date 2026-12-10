@@ -72,7 +72,7 @@ skipped, so that :code:`bc = {"*": {"value": 1}}` imposes the same conditions as
 instance `x-` can be replaced by `left`, and `y+` can be replaced by `top`.
 
 One important aspect about boundary conditions is that they need to respect the
-periodicity of the underlying grid. For instance, in a 2d grid with one periodic axis,
+periodicity of the underlying grid. For instance, in a 2D grid with one periodic axis,
 the following boundary condition can be used:
 
 .. code-block:: python

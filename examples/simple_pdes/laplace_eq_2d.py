@@ -1,8 +1,8 @@
 """
-Solving Laplace's equation in 2d
+Solving Laplace's equation in 2D
 ================================
 
-This example shows how to solve a 2d Laplace equation with spatially varying
+This example shows how to solve a 2D Laplace equation with spatially varying
 boundary conditions.
 """
 
