@@ -68,8 +68,8 @@ class KleinGordonPDE(PDEBase):
         """
         super().__init__()
 
-        self.speed = speed
-        self.mass = mass
+        self.speed = float(speed)
+        self.mass = float(mass)
         self.bc = set_default_bc(bc, self.default_bc)
 
     def get_initial_condition(self, u: ScalarField, v: ScalarField | None = None):

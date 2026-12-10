@@ -55,7 +55,7 @@ class WavePDE(PDEBase):
         """
         super().__init__()
 
-        self.speed = speed
+        self.speed = float(speed)
         self.bc = set_default_bc(bc, self.default_bc)
 
     def get_initial_condition(self, u: ScalarField, v: ScalarField | None = None):

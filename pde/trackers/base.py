@@ -22,7 +22,6 @@ from typing import Any, Union
 
 from ..fields.base import FieldBase
 from ..tools.docstrings import fill_in_docstring
-from ..tools.misc import module_available
 from .interrupts import InterruptData, parse_interrupt
 
 _base_logger = logging.getLogger(__name__.rsplit(".", 1)[0])
@@ -236,10 +235,7 @@ class TrackerCollection:
             An instance representing the tracker collection
         """
         if data == "auto":
-            if module_available("tqdm"):
-                data = ("progress", "consistency")
-            else:
-                data = "consistency"
+            data = ("progress", "consistency")
 
         if data is None:
             trackers: list[TrackerBase] = []

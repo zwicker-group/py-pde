@@ -66,7 +66,7 @@ class DiffusionPDE(SDEBase):
         """
         super().__init__(noise=noise, rng=rng)
 
-        self.diffusivity = diffusivity
+        self.diffusivity = float(diffusivity)
         self.bc = set_default_bc(bc, self.default_bc)
 
     @property

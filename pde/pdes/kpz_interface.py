@@ -73,8 +73,8 @@ class KPZInterfacePDE(SDEBase):
         """
         super().__init__(noise=noise, rng=rng)
 
-        self.nu = nu
-        self.lmbda = lmbda
+        self.nu = float(nu)
+        self.lmbda = float(lmbda)
         self.bc = set_default_bc(bc, self.default_bc)
 
     @property

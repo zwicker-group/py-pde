@@ -35,7 +35,6 @@ import numpy as np
 
 from ..fields import FieldCollection
 from ..tools.docstrings import fill_in_docstring
-from ..tools.misc import module_available
 from ..tools.output import get_progress_bar_class
 from ..tools.parse_duration import parse_duration
 from .base import (
@@ -795,7 +794,7 @@ class SteadyStateTracker(TrackerBase):
         self.atol = atol
         self.rtol = rtol
         self.evolution_rate = evolution_rate
-        self.progress = progress and module_available("tqdm")
+        self.progress = progress
 
         self._progress_bar: Any = None
         self._pbar_offset: float = 0  # required for calculating progress
