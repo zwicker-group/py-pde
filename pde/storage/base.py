@@ -628,24 +628,31 @@ class StorageTracker(TransformedTrackerBase):
         self.storage.start_writing(self._transform(field, t_first), info)
         return t_first
 
-    def handle(self, field: FieldBase, t: float) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, field: FieldBase, t: float) -> None:
+        """Update tracker with new data.
 
         Args:
             field (:class:`~pde.fields.FieldBase`):
                 The current state of the simulation
-            t (float): The associated time
+            t (float):
+                The associated time
         """
         self.storage.append(self._transform(field, t), time=t)
 
-    def finalize(self, info: InfoDict | None = None) -> None:
+    def finalize(
+        self, field: FieldBase, t: float, *, info: InfoDict | None = None
+    ) -> None:
         """Finalize the tracker, supplying additional information.
 
         Args:
             info (dict):
                 Extra information from the simulation
+            field (:class:`~pde.fields.FieldBase`):
+                The current state of the simulation
+            t (float):
+                The associated time
         """
-        super().finalize(info)
+        super().finalize(field, t, info=info)
         self.storage.end_writing()
 
 
