@@ -16,7 +16,6 @@ from __future__ import annotations
 import logging
 import math
 import warnings
-from abc import ABCMeta, abstractmethod
 from collections.abc import Callable, Sequence
 from typing import Any, Union
 
@@ -35,7 +34,7 @@ class FinishedSimulation(StopIteration):
     """Exception for signaling that simulation finished successfully."""
 
 
-class TrackerBase(metaclass=ABCMeta):
+class TrackerBase:
     """Base class for implementing trackers."""
 
     _logger: logging.Logger
@@ -44,6 +43,9 @@ class TrackerBase(metaclass=ABCMeta):
     @fill_in_docstring
     def __init__(self, interrupts: InterruptData = 1):
         """
+        The __init__ method should not create any GUI elements. Instead, such elements
+        should be created in the :meth:`initialize` method.
+
         Args:
             interrupts:
                 {ARG_TRACKER_INTERRUPT}
@@ -91,6 +93,9 @@ class TrackerBase(metaclass=ABCMeta):
     def initialize(self, field: FieldBase, info: InfoDict | None = None) -> float:
         """Initialize the tracker with information about the simulation.
 
+        GUI elements displayed by the tracker should be created here, updated by the
+        :meth:`handle` method, and maybe removed by the :meth:`finalize` method.
+
         Args:
             field (:class:`~pde.fields.FieldBase`):
                 An example of the data that will be analyzed by the tracker
@@ -106,7 +111,6 @@ class TrackerBase(metaclass=ABCMeta):
             t_start = 0
         return self.interrupt.initialize(t_start)
 
-    @abstractmethod
     def handle(self, field: FieldBase, t: float) -> None:
         """Handle data supplied to this tracker.
 

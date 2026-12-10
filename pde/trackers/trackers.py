@@ -794,17 +794,33 @@ class SteadyStateTracker(TrackerBase):
         self.atol = atol
         self.rtol = rtol
         self.evolution_rate = evolution_rate
+        self.progress = progress
 
         self._last_data: NumericArray | None = None
         self._last_time: float | None = None
         self._best_rate_max: float | None = None
 
-        # deal with the progress bar
-        self.progress = progress
+    def initialize(self, field: FieldBase, info: InfoDict | None = None) -> float:
+        """Initialize the tracker with information about the simulation.
+
+        Args:
+            field (:class:`~pde.fields.FieldBase`):
+                An example of the data that will be analyzed by the tracker
+            info (dict):
+                Extra information from the simulation
+
+        Returns:
+            float: The first time the tracker needs to handle data
+        """
+        result = super().initialize(field, info)
+
         if self.progress:
+            # initialize the progress bar
             pb_cls = get_progress_bar_class()
             self._pbar_offset: float | None = None
             self._progress_bar = pb_cls(total=100, bar_format=self.progress_bar_format)
+
+        return result
 
     def handle(self, field: FieldBase, t: float) -> None:
         """Handle data supplied to this tracker.
