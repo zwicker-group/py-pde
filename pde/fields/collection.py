@@ -1081,9 +1081,10 @@ class FieldCollection(FieldBase):
         ax,
         scalar: str = "auto",
         extract: str = "auto",
-        ylabel: str | None = None,
+        ylabel: str | tuple[str, str] | None = None,
         ylim: tuple[float, float] | None = None,
         legend: bool = False,
+        on_right_axes: tuple[int, ...] = (),
         **kwargs,
     ) -> PlotReference:
         r"""Visualize 1d fields using a combined line plot.
@@ -1097,11 +1098,15 @@ class FieldCollection(FieldBase):
             extract (str):
                 Method used for extracting one-dimensional line data from the grid.
             ylabel (str):
-                Label of the y-axis.
+                Label of the y-axis. Two labels can be given if a secondary axes is
+                used.
             ylim (tuple of float):
-                Limits of the y-axis. If omitted, the data range is used
+                Limits of the y-axis. If omitted, the data range is used. This only
+                affects the primary axes on the left.
             legend (bool):
                 Display the legend to distinguish the different plots
+            on_right_axes (tuple):
+                Indices of fields that use a secondary axes on the right of the plot.
             \**kwargs:
                 Additional keyword arguments that affect the line plot.
 
@@ -1109,6 +1114,8 @@ class FieldCollection(FieldBase):
             :class:`PlotReference`: Instance that contains information to update the
             plot with new data later.
         """
+        import matplotlib.pyplot as plt
+
         # obtain data for the plot
         line_data = [
             field.get_line_data(scalar=scalar, extract=extract) for field in self
@@ -1118,10 +1125,21 @@ class FieldCollection(FieldBase):
         if any(np.any(np.iscomplex(data["data_y"])) for data in line_data):
             self._logger.warning("Only the real part of the complex data is shown")
 
+        if on_right_axes:
+            current_ax = plt.gca()
+            ax2 = ax.twinx()
+            if ylabel is not None and not isinstance(ylabel, str):
+                ax2.set_ylabel(ylabel[1])
+                ylabel = ylabel[0]
+            plt.sca(current_ax)
+
         # do the plot
         lines, labels = [], []
-        for data in line_data:
-            (line2d,) = ax.plot(data["data_x"], data["data_y"].real, **kwargs)
+        for i, data in enumerate(line_data):
+            ax_plot = ax2 if i in on_right_axes else ax
+            (line2d,) = ax_plot.plot(
+                data["data_x"], data["data_y"].real, f"C{i}", **kwargs
+            )
             lines.append(line2d)
             labels.append(data["label_y"])
 

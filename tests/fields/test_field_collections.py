@@ -475,3 +475,11 @@ def test_field_collection_plotting():
         get_panel_count((4, 0))
     with pytest.raises(TypeError):
         get_panel_count(4)
+
+
+def test_plotting_secondary_axes():
+    """Test plotting involving a secondary axes"""
+    grid = UnitGrid([4])
+    fc = FieldCollection.scalar_random_uniform(3, grid)
+    fc.plot("merged", on_right_axes=(0,), ylabel="left")
+    fc.plot("merged", on_right_axes=(0, 1, 2), ylabel=("left", "right"))
