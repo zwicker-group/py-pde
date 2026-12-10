@@ -196,7 +196,7 @@ class PDE(SDEBase):
             rhs = dict(rhs)
         for name in rhs:
             self._check_identifier(name)
-        self.consts = _parse_consts(consts)
+        self.consts: dict[str, NumberOrArray] = _parse_consts(consts)
         # create placeholder dictionary of constants that will be specified later
         consts_d: dict[str, NumberOrArray] = dict.fromkeys(self.consts, 0)
 
