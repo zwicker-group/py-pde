@@ -94,7 +94,7 @@ class TrackerBase:
         """Initialize the tracker with information about the simulation.
 
         GUI elements displayed by the tracker should be created here, updated by the
-        :meth:`handle` method, and maybe removed by the :meth:`finalize` method.
+        :meth:`update` method, and maybe removed by the :meth:`finalize` method.
 
         Args:
             field (:class:`~pde.fields.FieldBase`):
@@ -111,8 +111,8 @@ class TrackerBase:
             t_start = 0
         return self.interrupt.initialize(t_start)
 
-    def handle(self, field: FieldBase, t: float) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, field: FieldBase, t: float) -> None:
+        """Update the tracker with data.
 
         Args:
             field (:class:`~pde.fields.FieldBase`):
@@ -120,11 +120,25 @@ class TrackerBase:
             t (float):
                 The associated time
         """
+        if hasattr(self, "handle"):
+            # Deprecated since 2026-12-10
+            warnings.warn(
+                "`handle` is deprecated. Use `update` directly",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            self.update(field, t)
 
-    def finalize(self, info: InfoDict | None = None) -> None:
+    def finalize(
+        self, field: FieldBase, t: float, *, info: InfoDict | None = None
+    ) -> None:
         """Finalize the tracker, supplying additional information.
 
         Args:
+            field (:class:`~pde.fields.FieldBase`):
+                The current state of the simulation
+            t (float):
+                The associated time
             info (dict):
                 Extra information from the simulation
         """
@@ -292,7 +306,7 @@ class TrackerCollection:
 
         return self.time_next_action
 
-    def handle(self, state: FieldBase, t: float, atol: float = 1.0e-8) -> float:
+    def update(self, state: FieldBase, t: float, atol: float = 1.0e-8) -> float:
         """Handle all trackers.
 
         Args:
@@ -315,7 +329,7 @@ class TrackerCollection:
         for i, t_next in enumerate(self.tracker_action_times):
             if t > t_next - atol:
                 try:
-                    self.trackers[i].handle(state, t)
+                    self.trackers[i].update(state, t)
                 except StopIteration as err:
                     # This tracker requested to stop the iteration. We save this
                     # information for later, so we can first handle all trackers.
@@ -332,15 +346,21 @@ class TrackerCollection:
             self.time_next_action = min(self.tracker_action_times)
         return self.time_next_action
 
-    def finalize(self, info: InfoDict | None = None) -> None:
+    def finalize(
+        self, field: FieldBase, t: float, *, info: InfoDict | None = None
+    ) -> None:
         """Finalize the tracker, supplying additional information.
 
         Args:
+            field (:class:`~pde.fields.FieldBase`):
+                The current state of the simulation
+            t (float):
+                The associated time
             info (dict):
                 Extra information from the simulation
         """
         for tracker in self.trackers:
-            tracker.finalize(info=info)
+            tracker.finalize(field, t, info=info)
 
 
 def get_named_trackers() -> dict[str, type[TrackerBase]]:

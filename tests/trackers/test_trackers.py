@@ -69,8 +69,8 @@ def test_simple_progress():
     pbar = trackers.ProgressTracker(interrupts=1)
     field = ScalarField(UnitGrid([3]))
     pbar.initialize(field)
-    pbar.handle(field, 2)
-    pbar.finalize()
+    pbar.update(field, 2)
+    pbar.finalize(field, 2)
 
 
 def test_trackers(rng):

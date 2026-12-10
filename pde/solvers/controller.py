@@ -211,7 +211,7 @@ class Controller:
         try:
             while t < t_end - stepper_atol:
                 # determine next time point with an action
-                t_next_action = self.trackers.handle(state, t, atol=tracker_atol)
+                t_next_action = self.trackers.update(state, t, atol=tracker_atol)
                 t_next_action = min(t_next_action, t_end)  # stop at t_end
                 if self.solver.mpi_run:
                     mpi.mpi_bcast(t_next_action, root=0)  # send time to all other nodes
@@ -264,15 +264,15 @@ class Controller:
             # handle trackers one more time when t_end is reached
             try:
                 # We here use stepper_atol to make sure the final time point is only
-                # added when it the tracker actually requested exactly this time point.
+                # added when the tracker actually requested exactly this time point.
                 # If we used tracker_atol, many trackers would analyze an additional
                 # time point.
-                self.trackers.handle(state, t, atol=stepper_atol)
+                self.trackers.update(state, t, atol=stepper_atol)
             except StopIteration as err:
                 # error detected in the final handling of the tracker
                 msg_level, msg = handle_stop_iteration(err, t)
 
-        # signal that client nodes should exit
+        # signal client nodes that they should exit
         if self.solver.mpi_run:
             mpi.mpi_bcast(-math.inf, root=0)
 
@@ -281,7 +281,7 @@ class Controller:
         duration = datetime.datetime.now(datetime.UTC) - solver_start
         self.info["solver_duration"] = str(duration)
         self.info["t_final"] = t
-        self.trackers.finalize(info=self.diagnostics)
+        self.trackers.finalize(state, t, info=self.diagnostics)
         if "dt_statistics" in getattr(self.solver, "info", {}):
             dt_statistics = dict(self.solver.info["dt_statistics"].to_dict())
             self.solver.info["dt_statistics"] = dt_statistics

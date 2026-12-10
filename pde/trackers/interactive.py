@@ -289,8 +289,8 @@ class InteractivePlotTracker(TrackerBase):
         self._viewer = NapariViewer(state, t_initial=t_initial)
         return super().initialize(state, info=info)
 
-    def handle(self, state: FieldBase, t: float) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, state: FieldBase, t: float) -> None:
+        """Update tracker with new data.
 
         Args:
             state (:class:`~pde.fields.FieldBase`):
@@ -300,10 +300,16 @@ class InteractivePlotTracker(TrackerBase):
         """
         self._viewer.update(state, t)
 
-    def finalize(self, info: InfoDict | None = None) -> None:
+    def finalize(
+        self, field: FieldBase, t: float, *, info: InfoDict | None = None
+    ) -> None:
         """Finalize the tracker, supplying additional information.
 
         Args:
+            field (:class:`~pde.fields.FieldBase`):
+                The current state of the simulation
+            t (float):
+                The associated time
             info (dict):
                 Extra information from the simulation
         """

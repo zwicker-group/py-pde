@@ -44,8 +44,8 @@ class RuntimeTacker(TrackerBase):
     def initialize(self, field, info):
         return super().initialize(field, info)
 
-    def handle(self, field, t) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, field, t) -> None:
+        """Update tracker with new data
 
         Args:
             field (:class:`~pde.fields.FieldBase`):

@@ -102,8 +102,8 @@ class CallbackTracker(TrackerBase):
             )
             raise ValueError(msg)
 
-    def handle(self, field: FieldBase, t: float) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, field: FieldBase, t: float) -> None:
+        """Update tracker with new data.
 
         Args:
             field (:class:`~pde.fields.FieldBase`):
@@ -183,8 +183,8 @@ class ProgressTracker(TrackerBase):
 
         return result
 
-    def handle(self, field: FieldBase, t: float) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, field: FieldBase, t: float) -> None:
+        """Update tracker with new data.
 
         Args:
             field (:class:`~pde.fields.FieldBase`):
@@ -200,14 +200,20 @@ class ProgressTracker(TrackerBase):
         self.progress_bar.n = round(t_new, self.ndigits)
         self.progress_bar.set_description("")
 
-    def finalize(self, info: InfoDict | None = None) -> None:
+    def finalize(
+        self, field: FieldBase, t: float, *, info: InfoDict | None = None
+    ) -> None:
         """Finalize the tracker, supplying additional information.
 
         Args:
+            field (:class:`~pde.fields.FieldBase`):
+                The current state of the simulation
+            t (float):
+                The associated time
             info (dict):
                 Extra information from the simulation
         """
-        super().finalize(info)
+        super().finalize(field, t, info=info)
         self.progress_bar.set_description("")
 
         # limit progress bar to 100%
@@ -223,10 +229,10 @@ class ProgressTracker(TrackerBase):
             and self.leave
             and hasattr(self.progress_bar, "sp")
         ):
-            # show progress bar in green if simulation was successful. We
-            # need to overwrite the default behavior (and disable the
-            # progress bar) since reaching steady state means the simulation
-            # was successful even though it did not reach t_final
+            # Show progress bar in green if simulation was successful. We need to
+            # overwrite the default behavior (and disable the progress bar) since
+            # reaching steady state means the simulation was successful even though it
+            # did not reach t_final
             try:
                 self.progress_bar.sp(bar_style="success")
             except TypeError:
@@ -259,8 +265,8 @@ class PrintTracker(TrackerBase):
         super().__init__(interrupts=interrupts)
         self.stream = stream
 
-    def handle(self, field: FieldBase, t: float) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, field: FieldBase, t: float) -> None:
+        """Update tracker with new data.
 
         Args:
             field (:class:`~pde.fields.FieldBase`):
@@ -464,8 +470,8 @@ class PlotTracker(TransformedTrackerBase):
         self._last_update = time.monotonic()
         return super().initialize(state, info=info)
 
-    def handle(self, state: FieldBase, t: float) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, state: FieldBase, t: float) -> None:
+        """Update tracker with new data.
 
         Args:
             state (:class:`~pde.fields.FieldBase`):
@@ -525,14 +531,20 @@ class PlotTracker(TransformedTrackerBase):
 
         self._last_update = time.monotonic()
 
-    def finalize(self, info: InfoDict | None = None) -> None:
+    def finalize(
+        self, field: FieldBase, t: float, *, info: InfoDict | None = None
+    ) -> None:
         """Finalize the tracker, supplying additional information.
 
         Args:
+            field (:class:`~pde.fields.FieldBase`):
+                The current state of the simulation
+            t (float):
+                The associated time
             info (dict):
                 Extra information from the simulation
         """
-        super().finalize(info)
+        super().finalize(field, t, info=info)
         if self._save_movie:
             # write out movie file
             self.movie.save()  # type: ignore
@@ -665,8 +677,8 @@ class DataTracker(CallbackTracker):
         self.times: list[float] = []
         self.data: list[Any] = []
 
-    def handle(self, field: FieldBase, t: float) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, field: FieldBase, t: float) -> None:
+        """Update tracker with new data.
 
         Args:
             field (:class:`~pde.fields.FieldBase`):
@@ -680,14 +692,20 @@ class DataTracker(CallbackTracker):
         else:
             self.data.append(self._callback(field, t))
 
-    def finalize(self, info: InfoDict | None = None) -> None:
+    def finalize(
+        self, field: FieldBase, t: float, *, info: InfoDict | None = None
+    ) -> None:
         """Finalize the tracker, supplying additional information.
 
         Args:
+            field (:class:`~pde.fields.FieldBase`):
+                The current state of the simulation
+            t (float):
+                The associated time
             info (dict):
                 Extra information from the simulation
         """
-        super().finalize(info)
+        super().finalize(field, t, info=info)
         if self.filename:
             self.to_file(self.filename)
 
@@ -822,8 +840,8 @@ class SteadyStateTracker(TrackerBase):
 
         return result
 
-    def handle(self, field: FieldBase, t: float) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, field: FieldBase, t: float) -> None:
+        """Update tracker with new data.
 
         Args:
             field (:class:`~pde.fields.FieldBase`):
@@ -906,8 +924,8 @@ class WalltimeTracker(TrackerBase):
     def initialize(self, field, info):
         return super().initialize(field, info)
 
-    def handle(self, field, t) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, field, t) -> None:
+        """Update tracker with new data.
 
         Args:
             field (:class:`~pde.fields.FieldBase`):
@@ -955,8 +973,8 @@ class MaxRuntimeTracker(TrackerBase):
         self.max_time = time.monotonic() + self.max_runtime
         return super().initialize(field, info)
 
-    def handle(self, field: FieldBase, t: float) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, field: FieldBase, t: float) -> None:
+        """Update tracker with new data.
 
         Args:
             field (:class:`~pde.fields.FieldBase`):
@@ -999,8 +1017,8 @@ class ConsistencyTracker(TrackerBase):
             interrupts = RealtimeInterrupts(duration=1)
         super().__init__(interrupts=interrupts)
 
-    def handle(self, field: FieldBase, t: float) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, field: FieldBase, t: float) -> None:
+        """Update tracker with new data.
 
         Args:
             field (:class:`~pde.fields.FieldBase`):
@@ -1053,8 +1071,8 @@ class MaterialConservationTracker(TrackerBase):
 
         return super().initialize(field, info)
 
-    def handle(self, field: FieldBase, t: float) -> None:
-        """Handle data supplied to this tracker.
+    def update(self, field: FieldBase, t: float) -> None:
+        """Update tracker with new data.
 
         Args:
             field (:class:`~pde.fields.FieldBase`):
