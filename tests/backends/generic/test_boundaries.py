@@ -75,7 +75,7 @@ def test_virtual_points(backend, dim, bc, rng):
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
 def test_inhomogeneous_bcs_1d(backend):
-    """Test inhomogeneous boundary conditions in 1d grids."""
+    """Test inhomogeneous boundary conditions in 1D grids."""
     g = UnitGrid([2])
     field = ScalarField(g, [1, 1], dtype=np.float32)
     bcs = g.get_boundary_conditions({"value": "x**2"})
@@ -87,7 +87,7 @@ def test_inhomogeneous_bcs_1d(backend):
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
 def test_inhomogeneous_bcs_2d(backend):
-    """Test inhomogeneous boundary conditions in 2d grids."""
+    """Test inhomogeneous boundary conditions in 2D grids."""
     g = UnitGrid([2, 2])
     f1 = ScalarField(g, "ones", dtype=np.float32)
     f2 = f1.copy()

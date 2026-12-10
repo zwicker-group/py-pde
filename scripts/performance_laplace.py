@@ -238,7 +238,7 @@ def test_cartesian(shape: tuple[int, int], periodic: bool) -> None:
 
     Args:
         shape (tuple):
-            Dimensions of the 2d grid
+            Dimensions of the 2D grid
         periodic (bool):
             Periodicity of the grid
     """

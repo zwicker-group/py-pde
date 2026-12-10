@@ -97,7 +97,7 @@ def test_laplace_3d(backend, periodic, rng):
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
 def test_gradient_1d(backend):
-    """Test specific boundary conditions for the 1d gradient."""
+    """Test specific boundary conditions for the 1D gradient."""
     grid = UnitGrid(5)
 
     bc = {"x-": {"derivative": -1}, "x+": {"derivative": 1}}

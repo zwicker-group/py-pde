@@ -243,7 +243,7 @@ def test_boundary_interpolation_vector(rng):
 
 @pytest.mark.parametrize("transpose", [True, False])
 def test_vector_plotting_2d(transpose, rng):
-    """Test plotting of 2d vector fields."""
+    """Test plotting of 2D vector fields."""
     grid = UnitGrid([3, 4])
     field = VectorField.random_uniform(grid, 0.1, 0.9, rng=rng)
 

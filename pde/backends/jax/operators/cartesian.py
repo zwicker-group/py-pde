@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 
 
 def _make_laplace_jax_1d(grid: CartesianGrid) -> JaxOperatorImplType:
-    """Make a 1d Laplace operator using jax compilation.
+    """Make a 1D Laplace operator using jax compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -50,7 +50,7 @@ def _make_laplace_jax_1d(grid: CartesianGrid) -> JaxOperatorImplType:
 
 
 def _make_laplace_jax_2d(grid: CartesianGrid) -> JaxOperatorImplType:
-    """Make a 2d Laplace operator using jax compilation.
+    """Make a 2D Laplace operator using jax compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -121,7 +121,7 @@ def make_laplace(grid: CartesianGrid, **kwargs) -> JaxOperatorImplType:
 def _make_gradient_jax_1d(
     grid: CartesianGrid, method: Literal["central", "forward", "backward"] = "central"
 ) -> JaxOperatorImplType:
-    """Make a 1d gradient operator using jax compilation.
+    """Make a 1D gradient operator using jax compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -157,7 +157,7 @@ def _make_gradient_jax_1d(
 def _make_gradient_jax_2d(
     grid: CartesianGrid, method: Literal["central", "forward", "backward"] = "central"
 ) -> JaxOperatorImplType:
-    """Make a 2d gradient operator using jax compilation.
+    """Make a 2D gradient operator using jax compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -268,7 +268,7 @@ def make_gradient(
 def _make_gradient_squared_jax_1d(
     grid: CartesianGrid, central: bool = True
 ) -> JaxOperatorImplType:
-    """Make a 1d squared gradient operator using jax compilation.
+    """Make a 1D squared gradient operator using jax compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -306,7 +306,7 @@ def _make_gradient_squared_jax_1d(
 def _make_gradient_squared_jax_2d(
     grid: CartesianGrid, central: bool = True
 ) -> JaxOperatorImplType:
-    """Make a 2d squared gradient operator using jax compilation.
+    """Make a 2D squared gradient operator using jax compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -433,7 +433,7 @@ def make_gradient_squared(
 def _make_divergence_jax_1d(
     grid: CartesianGrid, method: Literal["central", "forward", "backward"] = "central"
 ) -> JaxOperatorImplType:
-    """Make a 1d divergence operator using jax compilation.
+    """Make a 1D divergence operator using jax compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
@@ -467,7 +467,7 @@ def _make_divergence_jax_1d(
 def _make_divergence_jax_2d(
     grid: CartesianGrid, method: Literal["central", "forward", "backward"] = "central"
 ) -> JaxOperatorImplType:
-    """Make a 2d divergence operator using jax compilation.
+    """Make a 2D divergence operator using jax compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):

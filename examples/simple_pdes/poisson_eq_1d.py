@@ -1,8 +1,8 @@
 """
-Solving Poisson's equation in 1d
+Solving Poisson's equation in 1D
 ================================
 
-This example shows how to solve a 1d Poisson equation with boundary conditions.
+This example shows how to solve a 1D Poisson equation with boundary conditions.
 """
 
 from pde import CartesianGrid, ScalarField, solve_poisson_equation

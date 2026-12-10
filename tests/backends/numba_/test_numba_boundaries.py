@@ -77,7 +77,7 @@ def test_virtual_points_linked_data_nb(upper):
 
 
 def test_inhomogeneous_bcs_1d_nb():
-    """Test inhomogeneous boundary conditions in 1d grids."""
+    """Test inhomogeneous boundary conditions in 1D grids."""
     g = UnitGrid([2])
     data = np.ones((2,))  # field is 1 everywhere
 
@@ -93,7 +93,7 @@ def test_inhomogeneous_bcs_1d_nb():
 
 
 def test_inhomogeneous_bcs_2d_nb():
-    """Test inhomogeneous boundary conditions in 2d grids."""
+    """Test inhomogeneous boundary conditions in 2D grids."""
     g = UnitGrid([2, 2])
     data = np.ones((2, 2))
 

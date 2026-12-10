@@ -67,7 +67,7 @@ Installation with `conda` includes the optional dependencies of `py-pde`.
 
 ## Usage
 
-A simple example showing the evolution of the diffusion equation in 2d:
+A simple example showing the evolution of the diffusion equation in 2D:
 
 ```python
 import pde

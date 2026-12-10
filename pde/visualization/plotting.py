@@ -273,7 +273,7 @@ class ScalarFieldPlot:
                 {ARG_PLOT_SCALE}
 
         Returns:
-            list of list of dict: a 2d arrangements of panels that define what
+            list of list of dict: a 2D arrangements of panels that define what
                 quantities are shown.
         """
         if quantities is None:
@@ -287,7 +287,7 @@ class ScalarFieldPlot:
             else:
                 quantities = [{"title": "Concentration", "source": None}]
 
-        # make sure panels is a 2d array
+        # make sure panels is a 2D array
         if isinstance(quantities, dict):
             quantities = [[quantities]]
         elif isinstance(quantities[0], dict):

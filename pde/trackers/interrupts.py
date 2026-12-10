@@ -79,7 +79,7 @@ class FixedInterrupts(InterruptsBase):
         """
         self.interrupts = np.atleast_1d(interrupts)
         if self.interrupts.ndim != 1:
-            msg = "`interrupts` must be a 1d sequence"
+            msg = "`interrupts` must be a 1D sequence"
             raise ValueError(msg)
 
     def __repr__(self):

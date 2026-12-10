@@ -257,7 +257,7 @@ class JaxBackend(BackendBase[jax.Array]):
                 bc.grid.shape[i] for i in range(bc.grid.num_axes) if i != axis
             )
 
-        if bc.grid.num_axes == 1:  # 1d grid
+        if bc.grid.num_axes == 1:  # 1D grid
 
             def ghost_cell_setter(
                 data_full: jax.Array, args: NamedTuple | None = None
@@ -270,7 +270,7 @@ class JaxBackend(BackendBase[jax.Array]):
                     return data_full.at[..., axis, vp_idx].set(val)
                 return data_full.at[..., vp_idx].set(val)
 
-        elif bc.grid.num_axes == 2:  # 2d grid
+        elif bc.grid.num_axes == 2:  # 2D grid
             if axis == 0:
 
                 def ghost_cell_setter(

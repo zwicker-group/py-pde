@@ -9,7 +9,7 @@ from pde.tools.cuboid import Cuboid, asanyarray_flags
 
 
 def test_cuboid_2d():
-    """Test Cuboid class in 2d."""
+    """Test Cuboid class in 2D."""
     c = Cuboid([-1, -1], [2, 2])
     assert c.dim == 2
     assert c.volume == 4

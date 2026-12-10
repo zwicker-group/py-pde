@@ -30,14 +30,14 @@ from pde.tools.typing import TimeArgs
 
 def test_get_arr_1d():
     """Test the _get_arr_1d function."""
-    # 1d
+    # 1D
     a = np.arange(3)
     arr_1d, i, bc_idx = _get_arr_1d(a, [1], 0)
     assert i == 1
     assert bc_idx == (...,)
     np.testing.assert_equal(arr_1d, a)
 
-    # 2d
+    # 2D
     a = np.arange(4).reshape(2, 2)
     arr_1d, i, bc_idx = _get_arr_1d(a, [0, 0], 0)
     assert i == 0
@@ -113,7 +113,7 @@ def test_individual_boundaries():
 
 
 def test_individual_boundaries_multidimensional():
-    """Test setting individual boundaries in 2d."""
+    """Test setting individual boundaries in 2D."""
     g2 = UnitGrid([2, 3])
     bc = BCBase.from_data(g2, 0, True, {"type": "value", "value": [1, 2]}, rank=1)
 
@@ -226,7 +226,7 @@ def test_mixed_condition():
 
 
 def test_inhomogeneous_bcs_1d():
-    """Test inhomogeneous boundary conditions in 1d grids."""
+    """Test inhomogeneous boundary conditions in 1D grids."""
     g = UnitGrid([2])
     data = np.ones((2,))  # field is 1 everywhere
 
@@ -245,7 +245,7 @@ def test_inhomogeneous_bcs_1d():
 
 
 def test_inhomogeneous_bcs_2d():
-    """Test inhomogeneous boundary conditions in 2d grids."""
+    """Test inhomogeneous boundary conditions in 2D grids."""
     g = UnitGrid([2, 2])
     data = np.ones((2, 2))
 

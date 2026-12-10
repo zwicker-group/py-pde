@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 
 def _get_laplace_matrix_1d(bcs: BoundariesList) -> tuple[NumericArray, NumericArray]:
-    """Get sparse matrix for Laplace operator on a 1d Cartesian grid.
+    """Get sparse matrix for Laplace operator on a 1D Cartesian grid.
 
     Args:
         bcs (:class:`~pde.grids.boundaries.axes.BoundariesList`):
@@ -75,7 +75,7 @@ def _get_laplace_matrix_1d(bcs: BoundariesList) -> tuple[NumericArray, NumericAr
 
 
 def _get_laplace_matrix_2d(bcs: BoundariesList) -> tuple[NumericArray, NumericArray]:
-    """Get sparse matrix for Laplace operator on a 2d Cartesian grid.
+    """Get sparse matrix for Laplace operator on a 2D Cartesian grid.
 
     Args:
         bcs (:class:`~pde.grids.boundaries.axes.BoundariesList`):
