@@ -28,8 +28,6 @@ import warnings
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Literal
 
-import matplotlib.pyplot as plt
-
 from .. import config
 from ..tools.docstrings import replace_in_docstring
 
@@ -307,9 +305,6 @@ def plot_on_axes(wrapped=None, update_method=None):
         # retrieve an axis object, depending on what is supplied by the `ax` argument
         if ax is None:
             # create new figure
-            backend = mpl.get_backend()
-            if "backend_inline" in backend or backend == "nbAgg":
-                plt.close("all")  # close left over figures
             fig, ax = plt.subplots()
 
         elif ax == "reuse":
@@ -482,7 +477,6 @@ def plot_on_figure(wrapped=None, update_method=None):
             Figure that is used for plotting. If omitted, a new figure is created.
         """
         # NOTE: The docstring replaces the token {PLOT_ARGS} in the wrapped function
-        import matplotlib as mpl
         import matplotlib.pyplot as plt
 
         if action == "auto":
@@ -494,9 +488,6 @@ def plot_on_figure(wrapped=None, update_method=None):
 
         if fig is None:
             # create new figure
-            backend = mpl.get_backend()
-            if "backend_inline" in backend or backend == "nbAgg":
-                plt.close("all")  # close left over figures
             fig = plt.figure(constrained_layout=constrained_layout)
 
         # call the actual plotting function
@@ -595,16 +586,6 @@ PlotMode = Literal["update", "rebuild"]
 class PlotContextBase(ABC):
     """Base class for contexts that repeatedly render a Matplotlib figure.
 
-    Args:
-        mode (str):
-            ``"update"`` reuses one figure and modifies existing artists.
-            ``"rebuild"`` closes the previous figure and creates a fresh one
-            on each context entry.
-        title (str):
-            The title shown in the plot.
-        show (bool):
-            Whether rendered figures and widgets should be displayed.
-
     Example:
         The context can wrap calls to the Matplotlib plotting interface::
 
@@ -621,6 +602,17 @@ class PlotContextBase(ABC):
         title: str | None = None,
         show: bool = True,
     ):
+        """
+        Args:
+            mode (str):
+                ``"update"`` reuses one figure and modifies existing artists.
+                ``"rebuild"`` closes the previous figure and creates a fresh one
+                on each context entry.
+            title (str):
+                The title shown in the plot.
+            show (bool):
+                Whether rendered figures and widgets should be displayed.
+        """
         if mode not in {"update", "rebuild"}:
             msg = "mode must be either 'update' or 'rebuild'"
             raise ValueError(msg)
@@ -631,62 +623,61 @@ class PlotContextBase(ABC):
         self.title = title
         self.fig = None
         self._entered = False
-        self._title = None
+        self._title_obj = None
 
     @property
     def initial_plot(self) -> bool:
         """Whether the next context entry creates a new plot."""
         return self.fig is None or self.mode == "rebuild"
 
-    def _prepare_figure(self) -> None:
-        """Create or activate the figure used in the current context."""
-        if self.mode == "rebuild" and self.fig is not None:
-            with contextlib.suppress(Exception):
-                plt.close(self.fig)
-
-            self.fig = None
-
-        if self.fig is None or not plt.fignum_exists(self.fig.number):
-            self.fig = plt.figure()
-        else:
-            # Make the existing figure the pyplot "current figure", so that
-            # calls such as plt.plot(...) modify the intended figure.
-            plt.figure(self.fig.number)
-
     def __enter__(self):
+        import matplotlib.pyplot as plt
+
         if self._entered:
             msg = "Plot context cannot be entered recursively"
             raise RuntimeError(msg)
 
-        self._prepare_figure()
+        if self.fig is not None:
+            if self.mode == "rebuild":
+                # close previous figure, so we can rebuild
+                with contextlib.suppress(Exception):
+                    plt.close(self.fig)
+                self.fig = None
+                self._title_obj = None
+            if self.mode == "update":
+                # set saved figure as current figure
+                plt.figure(self.fig.number)
+
         self._entered = True
         return self
 
     def __exit__(self, exc_type, exc_value, traceback):
+        import matplotlib.pyplot as plt
+
+        # A user could technically create another figure inside the
+        # context. Capture the pyplot current figure in that case.
+        self.fig = plt.gcf()
+
         # update title
         if self.title is not None:
-            if self._title is None:
+            if self._title_obj is None:
                 if len(self.fig.axes) == 1:
                     # The figure contains only a single axis, indicating that it is
                     # composed of a single panel
-                    self._title = plt.title(self.title)
+                    self._title_obj = plt.title(self.title)
 
                 else:
                     # The figure contains multiple axes. This is an indication that
                     # the figure consists of multiple panels, although insets and
                     # colorbars also count as additional axes
-                    self._title = plt.suptitle(self.title)
+                    self._title_obj = plt.suptitle(self.title)
             else:
-                self._title.set_text(self.title)
-
-        self._entered = False
+                self._title_obj.set_text(self.title)
 
         if exc_type is None:
-            # A user could technically create another figure inside the
-            # context. Capture the pyplot current figure in that case.
-            self.fig = plt.gcf()
             self._render()
 
+        self._entered = False
         return False
 
     @abstractmethod
@@ -695,6 +686,8 @@ class PlotContextBase(ABC):
 
     def close(self) -> None:
         """Close the Matplotlib figure and release associated resources."""
+        import matplotlib.pyplot as plt
+
         if self.fig is not None:
             with contextlib.suppress(Exception):
                 plt.close(self.fig)
@@ -707,17 +700,6 @@ class MatplotlibPlotContext(PlotContextBase):
 
     This requires an interactive backend, for example ``QtAgg``, ``TkAgg``,
     or ``macos``. It does not provide live updates with the ``Agg`` backend.
-
-    Args:
-        mode (str):
-            ``"update"`` reuses one figure or ``"rebuild"`` creates a new figure
-            on each context entry.
-        title (str):
-            The title shown in the plot.
-        show (bool):
-            Whether the rendered figure should be displayed.
-        interactive (bool):
-            Whether to enable Matplotlib's interactive mode while the context is active.
     """
 
     def __init__(
@@ -728,16 +710,32 @@ class MatplotlibPlotContext(PlotContextBase):
         show: bool = True,
         interactive: bool = True,
     ):
+        """
+        Args:
+            mode (str):
+                ``"update"`` reuses one figure or ``"rebuild"`` creates a new figure
+                on each context entry.
+            title (str):
+                The title shown in the plot.
+            show (bool):
+                Whether the rendered figure should be displayed.
+            interactive (bool):
+                Whether to enable Matplotlib's interactive mode while context is active.
+        """
         super().__init__(mode=mode, title=title, show=show)
         self.interactive = interactive
 
     def __enter__(self):
+        import matplotlib.pyplot as plt
+
         if self.interactive:
             plt.ion()
 
         return super().__enter__()
 
     def _render(self) -> None:
+        import matplotlib.pyplot as plt
+
         if not self.show or self.fig is None:
             return
 
@@ -759,17 +757,6 @@ class JupyterPlotContext(PlotContextBase):
     A persistent ipywidgets.Image widget is displayed once. On every update,
     the PNG bytes of this widget are replaced. This avoids flickering caused
     by repeatedly calling ``clear_output`` and ``display``.
-
-    Args:
-        mode (str):
-            ``"update"`` reuses one figure or ``"rebuild"`` creates a new figure
-            on each context entry.
-        title (str):
-            The title shown in the plot.
-        show (bool):
-            Whether the rendered figure should be displayed.
-        dpi (float, optional):
-            Resolution used to render the PNG image.
     """
 
     def __init__(
@@ -780,6 +767,20 @@ class JupyterPlotContext(PlotContextBase):
         show: bool = True,
         dpi: float | None = None,
     ):
+        """
+        Args:
+            mode (str):
+                ``"update"`` reuses one figure or ``"rebuild"`` creates a new figure
+                on each context entry.
+            title (str):
+                The title shown in the plot.
+            show (bool):
+                Whether the rendered figure should be displayed.
+            dpi (float, optional):
+                Resolution used to render the PNG image.
+        """
+        import matplotlib.pyplot as plt
+
         # Creating the initial figure must also happen with interactive mode
         # disabled, otherwise Jupyter might queue it for automatic display.
         self._interactive_before_creation = plt.isinteractive()
@@ -797,6 +798,7 @@ class JupyterPlotContext(PlotContextBase):
         self._interactive_before_context = None
 
     def __enter__(self):
+        import matplotlib.pyplot as plt
         from IPython.display import display
         from ipywidgets import Image
 
@@ -829,6 +831,8 @@ class JupyterPlotContext(PlotContextBase):
         self._image_widget.value = buffer.getvalue()
 
     def __exit__(self, exc_type, exc_value, traceback):
+        import matplotlib.pyplot as plt
+
         try:
             return super().__exit__(exc_type, exc_value, traceback)
         finally:
