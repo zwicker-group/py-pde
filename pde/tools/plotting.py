@@ -179,16 +179,7 @@ def disable_interactive():
 
 
 class PlotReference:
-    """Contain all information needed to update a plot element.
-
-    Args:
-        ax (:class:`matplotlib.axes.Axes`):
-            The figure axes that show the element.
-        element (:class:`matplotlib.artist.Artist`):
-            The Matplotlib element or a list of elements.
-        parameters (dict, optional):
-            Additional parameters needed to recreate the plot element.
-    """
+    """Contain all information needed to update a plot element."""
 
     __slots__ = ["ax", "element", "parameters"]
 
@@ -198,6 +189,15 @@ class PlotReference:
         element: Any,
         parameters: dict[str, Any] | None = None,
     ):
+        """
+        Args:
+            ax (:class:`matplotlib.axes.Axes`):
+                The figure axes that show the element.
+            element (:class:`matplotlib.artist.Artist`):
+                The Matplotlib element or a list of elements.
+            parameters (dict, optional):
+                Additional parameters needed to recreate the plot element.
+        """
         self.ax = ax
         self.element = element
         self.parameters = {} if parameters is None else parameters
