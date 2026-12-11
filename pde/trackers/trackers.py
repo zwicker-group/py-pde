@@ -427,13 +427,40 @@ class PlotTracker(TransformedTrackerBase):
         # initialize the plotting context
         import matplotlib.pyplot as plt
 
-        from ..tools.plotting import get_plotting_context
-
-        self._context = get_plotting_context(title="Initializing...", show=self.show)
+        from ..tools.plotting import get_plot_context
 
         # obtain the potentially transformed data
         t_first = super().initialize(state, info)
         plot_data = self._transform(state, t_first)
+
+        # determine whether the plot method exposes an update mechanism
+        if hasattr(plot_data.plot, "update_method"):
+            mode = "update"
+        else:
+            mode = "rebuild"
+        self._logger.info('Update method: "%s"', mode)
+        #     if plot_data.plot.update_method is None:
+        #         if plot_data.plot.mpl_class == "axes":  # type: ignore
+        #             self._update_method = "update_ax"
+        #         elif plot_data.plot.mpl_class == "figure":  # type: ignore
+        #             self._update_method = "update_fig"
+        #         else:
+        #             mpl_class = plot_data.plot.mpl_class  # type: ignore
+        #             msg = f"Unknown mpl_class on plot method: {mpl_class}"
+        #             raise RuntimeError(msg)
+        #     else:
+        #         self._update_method = "update_data"
+        # else:
+        #     msg = (
+        #         "PlotTracker does not work since the state of type "
+        #         f"{plot_data.__class__.__name__} does not use the plot protocol of "
+        #         "`pde.tools.plotting`."
+        #     )
+        #     raise RuntimeError(msg)
+
+        self._context = get_plot_context(
+            mode=mode, show=self.show, title="Initializing..."
+        )
 
         # do the actual plotting
         with self._context:
@@ -441,32 +468,32 @@ class PlotTracker(TransformedTrackerBase):
             if self.tight_layout:
                 plt.gcf().tight_layout()
 
-        if self._context.supports_update:
-            # the context supports reusing figures
-            if hasattr(plot_data.plot, "update_method"):
-                # the plotting method supports updating the plot
-                if plot_data.plot.update_method is None:
-                    if plot_data.plot.mpl_class == "axes":  # type: ignore
-                        self._update_method = "update_ax"
-                    elif plot_data.plot.mpl_class == "figure":  # type: ignore
-                        self._update_method = "update_fig"
-                    else:
-                        mpl_class = plot_data.plot.mpl_class  # type: ignore
-                        msg = f"Unknown mpl_class on plot method: {mpl_class}"
-                        raise RuntimeError(msg)
-                else:
-                    self._update_method = "update_data"
-            else:
-                msg = (
-                    "PlotTracker does not  work since the state of type "
-                    f"{plot_data.__class__.__name__} does not use the plot protocol of "
-                    "`pde.tools.plotting`."
-                )
-                raise RuntimeError(msg)
-        else:
-            self._update_method = "replot"
+        # if self._context.supports_update:
+        #     # the context supports reusing figures
+        #     if hasattr(plot_data.plot, "update_method"):
+        #         # the plotting method supports updating the plot
+        #         if plot_data.plot.update_method is None:
+        #             if plot_data.plot.mpl_class == "axes":  # type: ignore
+        #                 self._update_method = "update_ax"
+        #             elif plot_data.plot.mpl_class == "figure":  # type: ignore
+        #                 self._update_method = "update_fig"
+        #             else:
+        #                 mpl_class = plot_data.plot.mpl_class  # type: ignore
+        #                 msg = f"Unknown mpl_class on plot method: {mpl_class}"
+        #                 raise RuntimeError(msg)
+        #         else:
+        #             self._update_method = "update_data"
+        #     else:
+        #         msg = (
+        #             "PlotTracker does not work since the state of type "
+        #             f"{plot_data.__class__.__name__} does not use the plot protocol"
+        #             " of `pde.tools.plotting`."
+        #         )
+        #         raise RuntimeError(msg)
+        # else:
+        #     self._update_method = "replot"
 
-        self._logger.info('Update method: "%s"', self._update_method)
+        # self._logger.info('Update method: "%s"', self._update_method)
         self._last_update = time.monotonic()
         return super().initialize(state, info=info)
 
@@ -490,39 +517,49 @@ class PlotTracker(TransformedTrackerBase):
         # obtain the potentially transformed data
         plot_data = self._transform(state, t)
 
-        if callable(self.title):
-            self._context.title = str(self.title(plot_data, t))
-        else:
-            self._context.title = self.title.format(time=t)
+        # if callable(self.title):
+        #     self._context.title = str(self.title(plot_data, t))
+        # else:
+        #     self._context.title = self.title.format(time=t)
 
         # update the plot in the correct plotting context
         with self._context:
-            if self._update_method == "update_data":
-                # the plot_data supports updating the plot data
+            if self._context.mode == "update":
                 update_func = getattr(plot_data, plot_data.plot.update_method)  # type: ignore
                 update_func(self._plot_reference)
-
-            elif self._update_method == "update_ax":
-                fig = self._context.fig
-                fig.clf()  # type: ignore
-                ax = fig.add_subplot(1, 1, 1)  # type: ignore
-                plot_data.plot(ax=ax, **self.plot_args)
-
-            elif self._update_method == "update_fig":
-                fig = self._context.fig
-                fig.clf()  # type: ignore
-                plot_data.plot(fig=fig, **self.plot_args)
-                if self.tight_layout:
-                    plt.gcf().tight_layout()
-
-            elif self._update_method == "replot":
+            elif self._context.mode == "rebuild":
                 plot_data.plot(**self.plot_args)
                 if self.tight_layout:
                     plt.gcf().tight_layout()
-
             else:
-                msg = f"Unknown update method `{self._update_method}`"
-                raise RuntimeError(msg)
+                raise ValueError
+
+            # if self._update_method == "update_data":
+            #     # the plot_data supports updating the plot data
+            #     update_func = getattr(plot_data, plot_data.plot.update_method)  # type: ignore
+            #     update_func(self._plot_reference)
+
+            # elif self._update_method == "update_ax":
+            #     fig = self._context.fig
+            #     fig.clf()  # type: ignore
+            #     ax = fig.add_subplot(1, 1, 1)  # type: ignore
+            #     plot_data.plot(ax=ax, **self.plot_args)
+
+            # elif self._update_method == "update_fig":
+            #     fig = self._context.fig
+            #     fig.clf()  # type: ignore
+            #     plot_data.plot(fig=fig, **self.plot_args)
+            #     if self.tight_layout:
+            #         plt.gcf().tight_layout()
+
+            # elif self._update_method == "replot":
+            #     plot_data.plot(**self.plot_args)
+            #     if self.tight_layout:
+            #         plt.gcf().tight_layout()
+
+            # else:
+            #     msg = f"Unknown update method `{self._update_method}`"
+            #     raise RuntimeError(msg)
 
         if self.output_file and self._context.fig is not None:
             self._context.fig.savefig(self.output_file)

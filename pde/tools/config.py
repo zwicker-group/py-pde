@@ -813,7 +813,7 @@ def environment() -> dict[str, Any]:
     from ..backends import available_backends
     from ..backends.numba.utils import numba_environment
     from . import mpi
-    from .plotting import get_plotting_context
+    from .plotting import get_plot_context
 
     RESOURCE_PATH = Path(__file__).resolve().parents[1] / "tools" / "resources"
 
@@ -837,7 +837,7 @@ def environment() -> dict[str, Any]:
     result["mandatory packages"] = get_package_versions(packages_min)
     result["matplotlib environment"] = {
         "backend": mpl.get_backend(),
-        "plotting context": get_plotting_context().__class__.__name__,
+        "plot context": get_plot_context().__class__.__name__,
     }
 
     # add information about jupyter environment

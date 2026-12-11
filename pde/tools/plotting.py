@@ -11,7 +11,7 @@
    BasicPlottingContext
    JupyterPlottingContext
    JupyterImagePlottingContext
-   get_plotting_context
+   get_plot_context
    napari_add_layers
 
 .. codeauthor:: David Zwicker <david.zwicker@ds.mpg.de>
@@ -25,7 +25,10 @@ import io
 import logging
 import sys
 import warnings
+from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Literal
+
+import matplotlib.pyplot as plt
 
 from .. import config
 from ..tools.docstrings import replace_in_docstring
@@ -35,7 +38,6 @@ if TYPE_CHECKING:
 
     import matplotlib as mpl
     import matplotlib.cm
-    import matplotlib.figure as mpl_figure
     import napari
 
     from ..grids.base import GridBase
@@ -84,8 +86,10 @@ def add_scaled_colorbar(
     from mpl_toolkits import axes_grid1
 
     class _AxesXY(axes_grid1.axes_size._Base):
-        """Scaled size whose relative part corresponds to the maximum of the data width
-        and data height of the *axes* multiplied by the *aspect*."""
+        """Scale relative to the maximum width and height of the axes.
+
+        The relative size is multiplied by the aspect ratio.
+        """
 
         def __init__(self, axes, aspect=1.0):
             self._axes = axes
@@ -177,7 +181,16 @@ def disable_interactive():
 
 
 class PlotReference:
-    """Contains all information to update a plot element."""
+    """Contain all information needed to update a plot element.
+
+    Args:
+        ax (:class:`matplotlib.axes.Axes`):
+            The figure axes that show the element.
+        element (:class:`matplotlib.artist.Artist`):
+            The Matplotlib element or a list of elements.
+        parameters (dict, optional):
+            Additional parameters needed to recreate the plot element.
+    """
 
     __slots__ = ["ax", "element", "parameters"]
 
@@ -187,15 +200,6 @@ class PlotReference:
         element: Any,
         parameters: dict[str, Any] | None = None,
     ):
-        """
-        Args:
-            ax (:class:`matplotlib.axes.Axes`):
-                The figure axes which shows the element
-            element (:class:`matplotlib.artist.Artist`):
-                The actual matplotlib element or a list
-            parameters (dict):
-                Additional parameters necessary to recreate the plot element
-        """
         self.ax = ax
         self.element = element
         self.parameters = {} if parameters is None else parameters
@@ -585,309 +589,310 @@ def indicate_axes_periodicity(ax: mpl.axes.Axes, data: dict[str, Any]) -> None:
             ax.spines["bottom"].set_linestyle((0, (4, 4)))
 
 
-class PlottingContextBase:
-    """Base class of the plotting contexts.
+PlotMode = Literal["update", "rebuild"]
+
+
+class PlotContextBase(ABC):
+    """Base class for contexts that repeatedly render a Matplotlib figure.
+
+    Args:
+        mode (str):
+            ``"update"`` reuses one figure and modifies existing artists.
+            ``"rebuild"`` closes the previous figure and creates a fresh one
+            on each context entry.
+        title (str):
+            The title shown in the plot.
+        show (bool):
+            Whether rendered figures and widgets should be displayed.
 
     Example:
-        The context wraps calls to the :mod:`matplotlib.pyplot` interface::
+        The context can wrap calls to the Matplotlib plotting interface::
 
-            context = PlottingContext()
+            context = MatplotlibPlotContext()
             with context:
                 plt.plot(...)
                 plt.xlabel(...)
     """
 
-    supports_update: bool = True
-    """Flag indicating whether the context supports that plots can be updated with out
-    redrawing the entire plot."""
+    def __init__(
+        self,
+        mode: PlotMode = "update",
+        *,
+        title: str | None = None,
+        show: bool = True,
+    ):
+        if mode not in {"update", "rebuild"}:
+            msg = "mode must be either 'update' or 'rebuild'"
+            raise ValueError(msg)
 
-    _logger = _logger
-
-    fig: mpl_figure.Figure | None
-
-    def __init__(self, title: str | None = None, show: bool = True):
-        """
-        Args:
-            title (str): The shown in the plot
-            show (bool): Flag determining whether plots are actually shown
-        """
-        self.title = title
+        self.mode = mode
         self.show = show
 
-        self.initial_plot = True
+        self.title = title
         self.fig = None
-        self._logger.info("Initialize %s", self.__class__.__name__)
+        self._entered = False
+        self._title = None
+
+    @property
+    def initial_plot(self) -> bool:
+        """Whether the next context entry creates a new plot."""
+        return self.fig is None or self.mode == "rebuild"
+
+    def _prepare_figure(self) -> None:
+        """Create or activate the figure used in the current context."""
+        if self.mode == "rebuild" and self.fig is not None:
+            with contextlib.suppress(Exception):
+                plt.close(self.fig)
+
+            self.fig = None
+
+        if self.fig is None or not plt.fignum_exists(self.fig.number):
+            self.fig = plt.figure()
+        else:
+            # Make the existing figure the pyplot "current figure", so that
+            # calls such as plt.plot(...) modify the intended figure.
+            plt.figure(self.fig.number)
 
     def __enter__(self):
-        # start the plotting process
-        if self.fig is not None:
-            import matplotlib.pyplot as plt
+        if self._entered:
+            msg = "Plot context cannot be entered recursively"
+            raise RuntimeError(msg)
 
-            self.fig = plt.figure(self.fig.number)
+        self._prepare_figure()
+        self._entered = True
+        return self
 
-    def __exit__(self, *exc):
-        if self.initial_plot or not self.supports_update:
-            # recreate the entire figure
-            import matplotlib.pyplot as plt
+    def __exit__(self, exc_type, exc_value, traceback):
+        # update title
+        if self.title is not None:
+            if self._title is None:
+                if len(self.fig.axes) == 1:
+                    # The figure contains only a single axis, indicating that it is
+                    # composed of a single panel
+                    self._title = plt.title(self.title)
 
-            self.fig = plt.gcf()
-            if len(self.fig.axes) == 0:
-                # The figure seems to be empty, which must be a mistake
-                msg = "Plot figure does not contain axes"
-                raise RuntimeError(msg)
-
-            if len(self.fig.axes) == 1:
-                # The figure contains only a single axis, indicating that it is
-                # composed of a single panel
-                self._title = plt.title(self.title)
-
+                else:
+                    # The figure contains multiple axes. This is an indication that
+                    # the figure consists of multiple panels, although insets and
+                    # colorbars also count as additional axes
+                    self._title = plt.suptitle(self.title)
             else:
-                # The figure contains multiple axes. This is an indication that
-                # the figure consists of multiple panels, although insets and
-                # colorbars also count as additional axes
-                self._title = plt.suptitle(self.title)
+                self._title.set_text(self.title)
 
-            self.initial_plot = False
+        self._entered = False
 
-        else:
-            # update the old figure
-            self._title.set_text(self.title)
+        if exc_type is None:
+            # A user could technically create another figure inside the
+            # context. Capture the pyplot current figure in that case.
+            self.fig = plt.gcf()
+            self._render()
 
-    def close(self):
-        """Close the plot."""
-        # close matplotlib figure
+        return False
+
+    @abstractmethod
+    def _render(self) -> None:
+        """Render the current figure."""
+
+    def close(self) -> None:
+        """Close the Matplotlib figure and release associated resources."""
         if self.fig is not None:
-            import matplotlib.pyplot as plt
+            with contextlib.suppress(Exception):
+                plt.close(self.fig)
 
-            plt.close(self.fig)
-
-
-class BasicPlottingContext(PlottingContextBase):
-    """Basic plotting using just matplotlib."""
-
-    def __init__(self, fig_or_ax=None, title: str | None = None, show: bool = True):
-        """
-        Args:
-            fig_or_ax:
-                If axes are given, they are used. If a figure is given, it is
-                set as active.
-            title (str):
-                The title shown in the plot
-            show (bool):
-                Flag determining whether plots are actually shown
-        """
-        import matplotlib.axes as mpl_axes
-        import matplotlib.figure as mpl_figure
-
-        super().__init__(title=title, show=show)
-
-        # determine which figure to modify
-        if isinstance(fig_or_ax, mpl_axes.Axes):
-            # assume that axes are given
-            self.fig = fig_or_ax.get_figure(root=True)
-        elif isinstance(fig_or_ax, mpl_figure.Figure):
-            self.fig = fig_or_ax
-
-    def __exit__(self, *exc):
-        super().__exit__(*exc)
-        if self.show:
-            self.fig.canvas.draw()  # required for display in nbagg backend
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                # add a small pause to allow the GUI to run it's event loop
-                import matplotlib.pyplot as plt
-
-                plt.pause(1e-3)
+        self.fig = None
 
 
-class JupyterPlottingContext(PlottingContextBase):
-    """Plotting in a jupyter widget using the `inline` backend."""
+class MatplotlibPlotContext(PlotContextBase):
+    """Live plotting context for a normal interactive Matplotlib backend.
 
-    supports_update = False
-    """Flag indicating whether the context supports that plots can be updated with out
-    redrawing the entire plot.
+    This requires an interactive backend, for example ``QtAgg``, ``TkAgg``,
+    or ``macos``. It does not provide live updates with the ``Agg`` backend.
 
-    The jupyter backend (`inline`) requires replotting of the entire figure, so an
-    update is not supported.
+    Args:
+        mode (str):
+            ``"update"`` reuses one figure or ``"rebuild"`` creates a new figure
+            on each context entry.
+        title (str):
+            The title shown in the plot.
+        show (bool):
+            Whether the rendered figure should be displayed.
+        interactive (bool):
+            Whether to enable Matplotlib's interactive mode while the context is active.
     """
 
-    def __init__(self, title: str | None = None, show: bool = True):
-        """
-        Args:
-            title (str): The shown in the plot
-            show (bool): Flag determining whether plots are actually shown
-        """
-        # Deprecated since 2026-12-09
-        warnings.warn(
-            "`JupyterPlottingContext` is deprecated. Use "
-            "`JupyterImagePlottingContext` instead.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
+    def __init__(
+        self,
+        mode: PlotMode = "update",
+        *,
+        title: str | None = None,
+        show: bool = True,
+        interactive: bool = True,
+    ):
+        super().__init__(mode=mode, title=title, show=show)
+        self.interactive = interactive
 
-        super().__init__(title=title, show=show)
+    def __enter__(self):
+        if self.interactive:
+            plt.ion()
+
+        return super().__enter__()
+
+    def _render(self) -> None:
+        if not self.show or self.fig is None:
+            return
+
+        # Request redraw without forcing a complete blocking redraw.
+        self.fig.canvas.draw_idle()
+
+        # Process pending GUI events, if the active backend supports it.
+        with contextlib.suppress(Exception):
+            self.fig.canvas.flush_events()
+
+        # Show the window if it was not shown already.
+        with contextlib.suppress(Exception):
+            plt.show(block=False)
+
+
+class JupyterPlotContext(PlotContextBase):
+    """Live plotting context for Jupyter's Matplotlib inline backend.
+
+    A persistent ipywidgets.Image widget is displayed once. On every update,
+    the PNG bytes of this widget are replaced. This avoids flickering caused
+    by repeatedly calling ``clear_output`` and ``display``.
+
+    Args:
+        mode (str):
+            ``"update"`` reuses one figure or ``"rebuild"`` creates a new figure
+            on each context entry.
+        title (str):
+            The title shown in the plot.
+        show (bool):
+            Whether the rendered figure should be displayed.
+        dpi (float, optional):
+            Resolution used to render the PNG image.
+    """
+
+    def __init__(
+        self,
+        mode: PlotMode = "update",
+        *,
+        title: str | None = None,
+        show: bool = True,
+        dpi: float | None = None,
+    ):
+        # Creating the initial figure must also happen with interactive mode
+        # disabled, otherwise Jupyter might queue it for automatic display.
+        self._interactive_before_creation = plt.isinteractive()
+        plt.ioff()
+
+        try:
+            super().__init__(mode=mode, title=title, show=show)
+        finally:
+            if self._interactive_before_creation:
+                plt.ion()
+
+        self.dpi = dpi
+        self._image_widget = None
+        self._widget_displayed = False
+        self._interactive_before_context = None
 
     def __enter__(self):
         from IPython.display import display
-        from ipywidgets import Output
+        from ipywidgets import Image
 
-        if self.initial_plot:
-            # close all previous plots
-            import matplotlib.pyplot as plt
+        # Disable Matplotlib's automatic inline rendering while plotting.
+        # The context itself renders the figure into the Image widget.
+        self._interactive_before_context = plt.isinteractive()
+        plt.ioff()
+        is_initial = self.initial_plot
+        context = super().__enter__()
 
-            plt.close("all")
-
-            # create output widget for capturing all plotting
-            self._ipython_out = Output()
-
-            if self.show:
-                # only show the widget if necessary
-                display(self._ipython_out)
-
-        # capture plots in the output widget
-        self._ipython_out.__enter__()
-
-    def __exit__(self, *exc):
-        import matplotlib.pyplot as plt
-
-        # finalize plot
-        super().__exit__(*exc)
-
-        if self.show:
-            # show the plot, but ...
-            plt.show()  # show the figure to make sure it can be captured
-        # ... also clear it the next time something is done
-        self._ipython_out.clear_output(wait=True)
-
-        # stop capturing plots in the output widget
-        self._ipython_out.__exit__(*exc)
-
-        # close the figure, so figure windows do not accumulate
-        plt.close(self.fig)
-
-    def close(self):
-        """Close the plot."""
-        super().close()
-        # close ipython output
-        with contextlib.suppress(Exception):
-            self._ipython_out.close()
-
-
-class JupyterImagePlottingContext(PlottingContextBase):
-    """Render Matplotlib figures into a persistent Jupyter image widget."""
-
-    supports_update = False
-    """The Matplotlib inline backend cannot update artists in-place.
-
-    However, the rendered PNG is replaced in an existing widget, avoiding the
-    flicker caused by clearing and recreating notebook output.
-    """
-
-    def __enter__(self):
-        if self.initial_plot:
-            import matplotlib.pyplot as plt
-            from IPython.display import display
-            from ipywidgets import Image
-
-            # Avoid accumulating figures from previous plots.
-            plt.close("all")
-
-            # Keep this widget alive across successive plot updates.
+        if is_initial and self._image_widget is None:
             self._image_widget = Image(value=b"", format="png")
 
-            if self.show:
-                display(self._image_widget)
+        if self.show and not self._widget_displayed:
+            display(self._image_widget)
+            self._widget_displayed = True
 
-        return self
+        return context
 
-    def __exit__(self, *exc):
-        import matplotlib.pyplot as plt
+    def _render(self) -> None:
+        if not self.show or self.fig is None:
+            return
 
-        # Let the base class apply its usual finalization, e.g. layout.
-        super().__exit__(*exc)
+        # Explicitly render to PNG instead of calling plt.show(). This works
+        # with the inline backend and does not create repeated notebook output.
+        buffer = io.BytesIO()
 
-        if self.show and self.fig is not None:
-            # savefig() forces a draw if necessary.
-            buffer = io.BytesIO()
-            self.fig.savefig(
-                buffer, format="png", dpi=self.fig.dpi, bbox_inches="tight"
-            )
+        self.fig.savefig(buffer, format="png", dpi=self.dpi or self.fig.dpi)
 
-            # Update the existing notebook widget instead of clearing notebook
-            # output and displaying a completely new inline figure.
-            self._image_widget.value = buffer.getvalue()
+        self._image_widget.value = buffer.getvalue()
 
-        # Prevent Matplotlib figures from accumulating in memory.
-        if self.fig is not None:
-            plt.close(self.fig)
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return super().__exit__(exc_type, exc_value, traceback)
+        finally:
+            # Restore the user's previous Matplotlib interactive-mode setting.
+            if self._interactive_before_context:
+                plt.ion()
 
-    def close(self):
-        """Close the plotting context and its notebook widget."""
+            self._interactive_before_context = None
+
+    def close(self) -> None:
+        """Close the figure and persistent Jupyter widget."""
         super().close()
 
-        with contextlib.suppress(Exception):
-            self._image_widget.close()
+        if self._image_widget is not None:
+            with contextlib.suppress(Exception):
+                self._image_widget.close()
+
+        self._image_widget = None
+        self._widget_displayed = False
 
 
-def get_plotting_context(
-    context=None, title: str | None = None, show: bool = True
-) -> PlottingContextBase:
-    """Returns a suitable plotting context.
+def get_plot_context(
+    mode: PlotMode = "update",
+    *,
+    title: str | None = None,
+    show: bool = True,
+) -> PlotContextBase:
+    """Return a suitable plotting context.
 
     Args:
-        context:
-            An instance of :class:`PlottingContextBase` or an instance of
-            :class:`matplotlib.axes.Axes` or :class:`matplotlib.figure.Figure` to
-            determine where the plotting will happen. If omitted, the context is
-            determined automatically.
+        mode (str):
+            Whether the context updates an existing figure or rebuilds it on each
+            entry. Supported values are ``"update"`` and ``"rebuild"``.
         title (str):
-            The title shown in the plot
+            The title shown in the plot.
         show (bool):
             Determines whether the plot is shown while the simulation is running. If
             `False`, the files are created in the background.
 
     Returns:
-        :class:`PlottingContextBase`: The plotting context
+        :class:`PlotContextBase`: The plotting context.
     """
     import matplotlib as mpl
-    import matplotlib.axes as mpl_axes
-    import matplotlib.figure as mpl_figure
 
-    if context is None:
-        # figure out whether plots are shown in jupyter notebook
-
-        if "inline" in mpl.get_backend():
-            # special context to support the `inline` backend
-            try:
-                from IPython.display import display  # noqa: F401
-                from ipywidgets import Image  # noqa: F401
-            except ImportError:
-                context_class: type[PlottingContextBase] = BasicPlottingContext
-            else:
-                context_class = JupyterImagePlottingContext
-
+    # figure out whether plots are shown in jupyter notebook
+    if "inline" in mpl.get_backend():
+        # special context to support the `inline` backend
+        try:
+            from IPython.display import display  # noqa: F401
+            from ipywidgets import Image  # noqa: F401
+        except ImportError:
+            context_class: type[PlotContextBase] = MatplotlibPlotContext
         else:
-            # standard context for all other backends
-            context_class = BasicPlottingContext
+            context_class = JupyterPlotContext
 
-        return context_class(title=title, show=show)
+    else:
+        # standard context for all other backends
+        context_class = MatplotlibPlotContext
 
-    if isinstance(context, PlottingContextBase):
-        # re-use an existing context
-        context.title = title
-        context.show = show
-        return context
-
-    if isinstance(context, (mpl_axes.Axes, mpl_figure.Figure)):
-        # create a basic context based on the given axes or figure
-        return BasicPlottingContext(fig_or_ax=context, title=title, show=show)
-
-    msg = f"Unknown plotting context `{context}`"
-    raise RuntimeError(msg)
+    return context_class(mode, title=title, show=show)
 
 
 def in_ipython() -> bool:
-    """Try to detect whether we are in an ipython shell, e.g., a jupyter notebook."""
+    """Check whether code is running in an IPython shell or Jupyter notebook."""
     ipy_module = sys.modules.get("IPython")
     if ipy_module:
         return bool(ipy_module.get_ipython())
@@ -898,7 +903,7 @@ def in_ipython() -> bool:
 def napari_viewer(
     grid: GridBase, run: bool | None = None, close: bool = False, **kwargs
 ) -> Generator[napari.viewer.Viewer]:
-    """Creates an napari viewer for interactive plotting.
+    """Create a napari viewer for interactive plotting.
 
     Args:
         grid (:class:`pde.grids.base.GridBase`):
@@ -937,7 +942,7 @@ def napari_viewer(
 def napari_add_layers(
     viewer: napari.viewer.Viewer, layers_data: dict[str, dict[str, Any]]
 ):
-    """adds layers to a `napari <http://napari.org/>`__ viewer
+    """Add layers to a `napari <http://napari.org/>`__ viewer.
 
     Args:
         viewer (:class:`napari.viewer.Viewer`):
