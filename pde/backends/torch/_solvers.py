@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 import torch
 from torch import Tensor
 
@@ -17,6 +18,7 @@ from ...solvers import (
     CrankNicolsonSolver,
     EulerSolver,
     MilsteinSolver,
+    RungeKuttaSolver,
 )
 from ...solvers.base import AdaptiveSolverBase, SolverBase
 from ...tools.math import OnlineStatistics
@@ -132,7 +134,7 @@ class TorchStepper(TorchOperatorBase):
         return k2, error
 
 
-class EulerStepper(TorchStepper):
+class TorchEulerStepper(TorchStepper):
     def __init__(self, solver: EulerSolver, state: TField):
         """Initialize the explicit Euler single-step module.
 
@@ -151,7 +153,38 @@ class EulerStepper(TorchStepper):
         return state_data + dt * self.rhs(state_data, t)
 
 
-class CrankNicolsonStepper(TorchStepper):
+class TorchRungeKuttaStepper(TorchStepper):
+    """Explicit classical fourth-order Runge-Kutta stepper."""
+
+    def __init__(self, solver: RungeKuttaSolver, state: TField):
+        """Initialize the explicit Runge-Kutta single-step module."""
+        assert isinstance(solver.backend, TorchBackend)
+
+        if solver.pde.is_sde:
+            msg = "Deterministic Runge-Kutta does not support stochastic equations"
+            raise RuntimeError(msg)
+
+        super().__init__(dtype=solver.backend.get_numpy_dtype(state.dtype))
+        self.rhs = solver.backend.make_pde_rhs(solver.pde, state)
+
+    def single_step(
+        self,
+        state_data: Tensor,
+        t: Tensor,
+        dt: Tensor,
+    ) -> Tensor:
+        """Perform one explicit fourth-order Runge-Kutta step."""
+        half_dt = 0.5 * dt
+
+        k1 = dt * self.rhs(state_data, t)
+        k2 = dt * self.rhs(state_data + 0.5 * k1, t + half_dt)
+        k3 = dt * self.rhs(state_data + 0.5 * k2, t + half_dt)
+        k4 = dt * self.rhs(state_data + k3, t + dt)
+
+        return state_data + (k1 + 2 * k2 + 2 * k3 + k4) / 6
+
+
+class TorchCrankNicolsonStepper(TorchStepper):
     """Crank-Nicolson stepper using PyTorch dynamic control flow."""
 
     def __init__(self, solver: CrankNicolsonSolver, state: TField):
@@ -236,7 +269,88 @@ class CrankNicolsonStepper(TorchStepper):
         return state_final  # type: ignore
 
 
-class EulerMaruyamaStepper(EulerStepper):
+class TorchAdamsBashforthStepper(TorchStepper):
+    """Explicit second-order Adams-Bashforth stepper.
+
+    The first call initializes the required history automatically using an
+    Euler extrapolation. Later calls are assumed to continue the same
+    trajectory with the same fixed time step.
+    """
+
+    state_prev: Tensor
+    history_initialized: Tensor
+
+    def __init__(self, solver: AdamsBashforthSolver, state: TField):
+        """Initialize the Adams-Bashforth stepper."""
+        assert isinstance(solver.backend, TorchBackend)
+
+        if solver.pde.is_sde:
+            msg = "Deterministic Adams-Bashforth does not support stochastic equations"
+            raise RuntimeError(msg)
+
+        super().__init__(dtype=solver.backend.get_numpy_dtype(state.dtype))
+
+        self.rhs = solver.backend.make_pde_rhs(solver.pde, state)
+
+        # Previous accepted state u_{n-1}. Its initial contents do not matter:
+        # it is selected only once `history_initialized` is true.
+        self.register_array("state_prev", np.empty_like(state.data))
+
+        # This buffer follows the module when .to(device) or .to(dtype) is
+        # called. It must be a tensor, rather than a Python bool, because the
+        # stepper can be called repeatedly inside torch.compile code.
+        self.register_buffer(
+            "history_initialized",
+            torch.tensor(False, dtype=torch.bool),
+            persistent=False,
+        )
+
+    def reset_history(self) -> None:
+        """Reset the multistep history before starting a new trajectory."""
+        self.history_initialized.zero_()
+
+    def single_step(
+        self,
+        state_data: Tensor,
+        t: Tensor,
+        dt: Tensor,
+    ) -> Tensor:
+        """Perform one second-order Adams-Bashforth step.
+
+        The first invocation initializes the virtual previous state as
+        ``state_prev = state_data - dt * rhs(state_data, t)``.
+
+        All later invocations use the state stored after the preceding step.
+        """
+        # This RHS is required in all cases.
+        rhs_cur = self.rhs(state_data, t)
+
+        # On the first step, estimate the state at t - dt. On subsequent
+        # steps, this value is ignored in favor of the stored history.
+        state_prev_initial = state_data - dt * rhs_cur
+
+        # `where` works with a scalar Boolean tensor and broadcasts it over
+        # the state. Unlike `if self.history_initialized`, this is compatible
+        # with torch.compile.
+        state_prev = torch.where(
+            self.history_initialized,
+            self.state_prev,
+            state_prev_initial,
+        )
+
+        rhs_prev = self.rhs(state_prev, t - dt)
+
+        state_new = state_data + dt * (1.5 * rhs_cur - 0.5 * rhs_prev)
+
+        # Store u_n for the next invocation. Do this after all computations
+        # using the old history have completed.
+        self.state_prev.copy_(state_data)
+        self.history_initialized.fill_(True)
+
+        return state_new
+
+
+class TorchEulerMaruyamaStepper(TorchEulerStepper):
     def __init__(self, solver: EulerSolver, state: TField):
         """Initialize the Euler-Maruyama single-step module."""
         super().__init__(solver, state)
@@ -276,7 +390,7 @@ class EulerMaruyamaStepper(EulerStepper):
         return state_data
 
 
-class EulerMilsteinStepper(EulerStepper):
+class TorchEulerMilsteinStepper(TorchEulerStepper):
     def __init__(self, solver: MilsteinSolver, state: TField):
         """Initialize the Euler-Milstein single-step module."""
         super().__init__(solver, state)
@@ -310,7 +424,7 @@ class EulerMilsteinStepper(EulerStepper):
         )
 
 
-class FixedSolver(TorchOperatorBase):
+class TorchFixedSolver(TorchOperatorBase):
     def __init__(
         self,
         stepper: TorchStepper,
@@ -394,21 +508,25 @@ def _make_fixed_stepper(solver: SolverBase, state: TField) -> TorchInnerStepperT
         msg = "make_noise_realization interface not supported by torch backend"
         raise NotImplementedError(msg)
     if isinstance(solver, MilsteinSolver):
-        stepper: TorchStepper = EulerMilsteinStepper(solver, state)
+        stepper: TorchStepper = TorchEulerMilsteinStepper(solver, state)
+    elif isinstance(solver, AdamsBashforthSolver):
+        stepper = TorchAdamsBashforthStepper(solver, state)
     elif isinstance(solver, CrankNicolsonSolver):
-        stepper = CrankNicolsonStepper(solver, state)
+        stepper = TorchCrankNicolsonStepper(solver, state)
     elif isinstance(solver, EulerSolver):
         if solver.pde.is_sde:
-            stepper = EulerMaruyamaStepper(solver, state)
+            stepper = TorchEulerMaruyamaStepper(solver, state)
         else:
-            stepper = EulerStepper(solver, state)
+            stepper = TorchEulerStepper(solver, state)
+    elif isinstance(solver, RungeKuttaSolver):
+        stepper = TorchRungeKuttaStepper(solver, state)
     else:
         msg = f"Torch backend does not support {solver}"
         raise NotImplementedError(msg)
     stepper = solver.backend.compile_function(stepper, to_device=True)
 
     # define the executable fixed-step integrator module
-    inner_solver = FixedSolver(
+    inner_solver = TorchFixedSolver(
         stepper,
         dt,
         post_step_hook=post_step_hook,
@@ -437,6 +555,7 @@ class TorchAdaptiveSolverBase(TorchOperatorBase):
 
     atol = 1e-6
     dt: Tensor
+    post_step_data: Tensor
 
     def __init__(
         self,
@@ -541,112 +660,6 @@ class TorchAdaptiveSolverBase(TorchOperatorBase):
         raise NotImplementedError
 
 
-class TorchAdaptiveGeneralSolver(TorchAdaptiveSolverBase):
-    """General adaptive time integrator."""
-
-    def __init__(
-        self,
-        stepper: TorchStepper,
-        dt_init: Tensor,
-        post_step_hook: StepperHook | None,
-        post_step_data: Any,
-        *,
-        tolerance: float,
-        dt_min: float,
-        dt_max: float,
-        dtype: DTypeLike,
-    ):
-        """Initialize an adaptive time integrator.
-
-        Args:
-            stepper (:class:`TorchStepper`):
-                Compiled single-step module performing individual updates.
-            dt_init (:class:`Tensor`):
-                Initial time-step size.
-            post_step_hook (callable):
-                Optional hook applied after each accepted step.
-            post_step_data (Any):
-                Mutable data passed to the post-step hook.
-            tolerance (float):
-                Target error tolerance for adaptive stepping.
-            dt_min (float):
-                Minimum allowed time-step size.
-            dt_max (float):
-                Maximum allowed time-step size.
-            dtype:
-                The data type of the field using the numpy convention
-        """
-        super().__init__(
-            dt_init,
-            post_step_hook,
-            post_step_data,
-            tolerance=tolerance,
-            dt_min=dt_min,
-            dt_max=dt_max,
-            dtype=dtype,
-        )
-        self.stepper = stepper
-
-    def forward(
-        self, state_data: Tensor, t_start: Tensor, t_end: Tensor
-    ) -> tuple[Tensor, Tensor]:
-        """Advance the state from ``t_start`` to ``t_end`` adaptively.
-
-        Args:
-            state_data (:class:`Tensor`):
-                The initial state.
-            t_start (:class:`Tensor`):
-                The initial time.
-            t_end (:class:`Tensor`):
-                The final time.
-
-        Returns:
-            tuple:
-                A tuple ``(state, t)`` containing the final state and the reached
-                final time.
-        """
-        dt_step = self.dt
-
-        t = t_start
-        while True:
-            # use a smaller (but not too small) time step if close to t_end
-            if self.dt < self.dt_min:
-                dt_step[...] = self.dt_min
-            elif self.dt > t_end - t + self.atol:
-                dt_step[...] = t_end - t + self.atol
-            else:
-                dt_step[...] = self.dt
-
-            # try two different step sizes to estimate errors
-            new_state, error = self.stepper.single_step_error_estimate(
-                state_data, t, dt_step
-            )
-
-            error_rel = error / self.tolerance  # normalize error to given tolerance
-
-            # do the step if the error is sufficiently small
-            if error_rel <= 1:
-                self.steps += 1
-                t = t + dt_step
-
-                if self.post_step_hook is not None:  # apply to post-step hook
-                    state_data, self.post_step_data[...] = self.post_step_hook(  # type: ignore
-                        new_state, t.item(), self.post_step_data
-                    )
-                else:
-                    state_data = new_state  # simply set new state to current state
-
-                self.dt_stats.add(dt_step.item())
-
-            if t < t_end:
-                # adjust the time step and continue (happens in every MPI process)
-                self.dt[...] = self.adjust_dt(dt_step, error_rel)
-            else:
-                break  # return to the controller
-
-        return state_data, t
-
-
 class TorchAdaptiveEulerSolver(TorchAdaptiveSolverBase):
     """Adaptive time integrator optimized for the explicit Euler scheme."""
 
@@ -747,7 +760,7 @@ class TorchAdaptiveEulerSolver(TorchAdaptiveSolverBase):
                     t = t + dt_step
 
                     if self.post_step_hook is not None:
-                        state_cur, self.post_step_data[...] = self.post_step_hook(  # type: ignore
+                        state_cur, self.post_step_data[...] = self.post_step_hook(
                             step_small, t.item(), self.post_step_data
                         )
                     else:
@@ -761,6 +774,262 @@ class TorchAdaptiveEulerSolver(TorchAdaptiveSolverBase):
                 break
 
         return state_cur, t
+
+
+class TorchAdaptiveRungeKuttaSolver(TorchAdaptiveSolverBase):
+    """Adaptive Runge-Kutta-Fehlberg 4(5) time integrator."""
+
+    def __init__(
+        self,
+        rhs: TorchRHSType,
+        dt_init: Tensor,
+        post_step_hook: StepperHook | None,
+        post_step_data: Any,
+        *,
+        tolerance: float,
+        dt_min: float,
+        dt_max: float,
+        dtype: DTypeLike,
+    ):
+        """Initialize the adaptive Runge-Kutta-Fehlberg integrator."""
+        super().__init__(
+            dt_init,
+            post_step_hook,
+            post_step_data,
+            tolerance=tolerance,
+            dt_min=dt_min,
+            dt_max=dt_max,
+            dtype=dtype,
+        )
+        self.rhs = rhs
+
+    def _eval_rhs(self, state_data: Tensor, t: Tensor) -> Tensor:
+        """Evaluate the right-hand side."""
+        return self.rhs(state_data, t)
+
+    def _single_step_error_estimate(
+        self,
+        state_data: Tensor,
+        t: Tensor,
+        dt: Tensor,
+    ) -> tuple[Tensor, Tensor]:
+        """Perform one RKF4(5) trial step and estimate its local error.
+
+        Returns:
+            A tuple ``(state_new, error)`` containing the fourth-order
+            state estimate and the maximum absolute local error.
+        """
+        # Fehlberg tableau: RK4(5), formula 2, Table III.
+        k1 = dt * self._eval_rhs(state_data, t)
+
+        s2 = 1 / 4 * k1
+        t2 = t + 1 / 4 * dt
+        k2 = dt * self._eval_rhs(state_data + s2, t2)
+
+        s3 = 3 / 32 * k1 + 9 / 32 * k2
+        t3 = t + 3 / 8 * dt
+        k3 = dt * self._eval_rhs(state_data + s3, t3)
+
+        s4 = 1932 / 2197 * k1 - 7200 / 2197 * k2 + 7296 / 2197 * k3
+        t4 = t + 12 / 13 * dt
+        k4 = dt * self._eval_rhs(state_data + s4, t4)
+
+        s5 = 439 / 216 * k1 - 8 * k2 + 3680 / 513 * k3 - 845 / 4104 * k4
+        t5 = t + dt
+        k5 = dt * self._eval_rhs(state_data + s5, t5)
+
+        s6 = -8 / 27 * k1 + 2 * k2 - 3544 / 2565 * k3 + 1859 / 4104 * k4 - 11 / 40 * k5
+        t6 = t + 1 / 2 * dt
+        k6 = dt * self._eval_rhs(state_data + s6, t6)
+
+        # Difference between the embedded fourth- and fifth-order estimates.
+        error_local = (
+            1 / 360 * k1
+            - 128 / 4275 * k3
+            - 2197 / 75240 * k4
+            + 1 / 50 * k5
+            + 2 / 55 * k6
+        )
+        error = torch.amax(torch.abs(error_local))
+
+        # Fourth-order Fehlberg solution.
+        s_final = 25 / 216 * k1 + 1408 / 2565 * k3 + 2197 / 4104 * k4 - 1 / 5 * k5
+        state_new = state_data + s_final
+
+        return state_new, error
+
+    def forward(
+        self,
+        state_data: Tensor,
+        t_start: Tensor,
+        t_end: Tensor,
+    ) -> tuple[Tensor, Tensor]:
+        """Advance the state from ``t_start`` to ``t_end`` adaptively."""
+        state_cur = state_data
+        t = t_start
+
+        # Keep a separate tensor since dt_step may be temporarily shortened
+        # near t_end.
+        dt_step = self.dt.clone()
+
+        scalar_dtype = state_data.real.dtype
+
+        while True:
+            # Do not step beyond t_end. The `atol` offset avoids a very small
+            # final step caused by floating-point roundoff.
+            if self.dt < self.dt_min:
+                dt_step[...] = self.dt_min
+            elif self.dt > t_end - t + self.atol:
+                dt_step[...] = t_end - t + self.atol
+            else:
+                dt_step[...] = self.dt
+
+            try:
+                state_new, error = self._single_step_error_estimate(
+                    state_cur,
+                    t,
+                    dt_step,
+                )
+            except Exception:
+                # A failure of rhs evaluation is interpreted as an invalid
+                # trial step. `adjust_dt` will decrease dt accordingly.
+                error_rel = torch.full(
+                    (),
+                    float("nan"),
+                    dtype=scalar_dtype,
+                    device=state_cur.device,
+                )
+            else:
+                error_rel = error / self.tolerance
+
+            # Accept a trial step only if its estimated error is acceptable.
+            if error_rel <= 1:
+                self.steps += 1
+                t = t + dt_step
+
+                if self.post_step_hook is not None:
+                    state_cur, self.post_step_data[...] = self.post_step_hook(
+                        state_new,
+                        t.item(),
+                        self.post_step_data,
+                    )
+                else:
+                    state_cur = state_new
+
+                self.dt_stats.add(dt_step.item())
+
+            if t < t_end:
+                self.dt = self.adjust_dt(dt_step, error_rel)
+            else:
+                break
+
+        return state_cur, t
+
+
+class TorchAdaptiveGeneralSolver(TorchAdaptiveSolverBase):
+    """General adaptive time integrator."""
+
+    def __init__(
+        self,
+        stepper: TorchStepper,
+        dt_init: Tensor,
+        post_step_hook: StepperHook | None,
+        post_step_data: Any,
+        *,
+        tolerance: float,
+        dt_min: float,
+        dt_max: float,
+        dtype: DTypeLike,
+    ):
+        """Initialize an adaptive time integrator.
+
+        Args:
+            stepper (:class:`TorchStepper`):
+                Compiled single-step module performing individual updates.
+            dt_init (:class:`Tensor`):
+                Initial time-step size.
+            post_step_hook (callable):
+                Optional hook applied after each accepted step.
+            post_step_data (Any):
+                Mutable data passed to the post-step hook.
+            tolerance (float):
+                Target error tolerance for adaptive stepping.
+            dt_min (float):
+                Minimum allowed time-step size.
+            dt_max (float):
+                Maximum allowed time-step size.
+            dtype:
+                The data type of the field using the numpy convention
+        """
+        super().__init__(
+            dt_init,
+            post_step_hook,
+            post_step_data,
+            tolerance=tolerance,
+            dt_min=dt_min,
+            dt_max=dt_max,
+            dtype=dtype,
+        )
+        self.stepper = stepper
+
+    def forward(
+        self, state_data: Tensor, t_start: Tensor, t_end: Tensor
+    ) -> tuple[Tensor, Tensor]:
+        """Advance the state from ``t_start`` to ``t_end`` adaptively.
+
+        Args:
+            state_data (:class:`Tensor`):
+                The initial state.
+            t_start (:class:`Tensor`):
+                The initial time.
+            t_end (:class:`Tensor`):
+                The final time.
+
+        Returns:
+            tuple:
+                A tuple ``(state, t)`` containing the final state and the reached
+                final time.
+        """
+        dt_step = self.dt
+
+        t = t_start
+        while True:
+            # use a smaller (but not too small) time step if close to t_end
+            if self.dt < self.dt_min:
+                dt_step[...] = self.dt_min
+            elif self.dt > t_end - t + self.atol:
+                dt_step[...] = t_end - t + self.atol
+            else:
+                dt_step[...] = self.dt
+
+            # try two different step sizes to estimate errors
+            new_state, error = self.stepper.single_step_error_estimate(
+                state_data, t, dt_step
+            )
+
+            error_rel = error / self.tolerance  # normalize error to given tolerance
+
+            # do the step if the error is sufficiently small
+            if error_rel <= 1:
+                self.steps += 1
+                t = t + dt_step
+
+                if self.post_step_hook is not None:  # apply to post-step hook
+                    state_data, self.post_step_data[...] = self.post_step_hook(
+                        new_state, t.item(), self.post_step_data
+                    )
+                else:
+                    state_data = new_state  # simply set new state to current state
+
+                self.dt_stats.add(dt_step.item())
+
+            if t < t_end:
+                # adjust the time step and continue (happens in every MPI process)
+                self.dt[...] = self.adjust_dt(dt_step, error_rel)
+            else:
+                break  # return to the controller
+
+        return state_data, t
 
 
 def _make_adaptive_stepper_general(
@@ -802,6 +1071,20 @@ def _make_adaptive_stepper_general(
             dt_max=float(solver.dt_max),
             dtype=solver.backend.get_numpy_dtype(state.data.dtype),
         )
+
+    elif isinstance(solver, RungeKuttaSolver):
+        # define an adaptive runge-kutta solver
+        inner_solver = TorchAdaptiveRungeKuttaSolver(
+            rhs,
+            dt_init=solver.backend.numpy_to_native(solver.info["dt"]),
+            post_step_hook=post_step_hook,
+            post_step_data=solver.info["post_step_data"],
+            tolerance=float(solver.tolerance),
+            dt_min=float(solver.dt_min),
+            dt_max=float(solver.dt_max),
+            dtype=solver.backend.get_numpy_dtype(state.data.dtype),
+        )
+
     else:
         # get a compiled single-step module
         msg = f"Solver {solver} is not supported by torch backend."
@@ -862,6 +1145,4 @@ def make_inner_stepper(solver: SolverBase, state: TField) -> TorchInnerStepperTy
         return _make_adaptive_stepper_general(solver, state)
 
     # dealing with a solver configured for fixed time stepping
-    if isinstance(solver, AdamsBashforthSolver):
-        raise NotImplementedError
     return _make_fixed_stepper(solver, state)
