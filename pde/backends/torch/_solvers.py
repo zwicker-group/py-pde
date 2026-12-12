@@ -135,6 +135,8 @@ class TorchStepper(TorchOperatorBase):
 
 
 class TorchEulerStepper(TorchStepper):
+    """Explicit classical Euler stepper using PyTorch"""
+
     def __init__(self, solver: EulerSolver, state: TField):
         """Initialize the explicit Euler single-step module.
 
@@ -154,7 +156,7 @@ class TorchEulerStepper(TorchStepper):
 
 
 class TorchRungeKuttaStepper(TorchStepper):
-    """Explicit classical fourth-order Runge-Kutta stepper."""
+    """Explicit classical fourth-order Runge-Kutta stepper using PyTorch"""
 
     def __init__(self, solver: RungeKuttaSolver, state: TField):
         """Initialize the explicit Runge-Kutta single-step module."""
