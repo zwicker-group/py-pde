@@ -7,23 +7,32 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import jax
 import jax.numpy as jnp
+from jax import Array
 
-from ...solvers import AdamsBashforthSolver, EulerSolver, RungeKuttaSolver, ScipySolver
+from ...solvers import (
+    AdamsBashforthSolver,
+    CrankNicolsonSolver,
+    EulerSolver,
+    RungeKuttaSolver,
+    ScipySolver,
+)
 from ...solvers.base import AdaptiveSolverBase, SolverBase, _make_dt_adjuster
 from ...tools.math import OnlineStatistics
 
 if TYPE_CHECKING:
-    from jax import Array
+    from collections.abc import Callable
 
     from ...tools.typing import StepperHook, TField
     from .typing import JaxInnerStepperType
 
 
 TESTED_SOLVERS = [
+    AdamsBashforthSolver,
+    CrankNicolsonSolver,
     EulerSolver,
     RungeKuttaSolver,
-    AdamsBashforthSolver,
     ScipySolver,
 ]
 
@@ -54,6 +63,79 @@ def _make_post_step_hook(solver: SolverBase, state: TField) -> StepperHook:
     return post_step_hook
 
 
+type _TCarryType = tuple[Array, Array, Array]
+
+
+def _make_crank_nicolson_single_step(
+    solver: CrankNicolsonSolver, state: TField
+) -> Callable[[Array, float], Array]:
+    """Return a JAX-compatible Crank-Nicolson step function.
+
+    The fixed-point iteration terminates early when convergence is reached. If
+    convergence is not reached after ``maxiter`` iterations, the last iterate is
+    returned.
+
+    Args:
+        solver (:class:`~pde.solvers.crank_nicolson.CrankNicolsonSolver`):
+            The solver instance.
+        state (:class:`~pde.fields.base.FieldBase`):
+            An example for the state from which grid and other information can be
+            extracted.
+    """
+    if solver.pde.is_sde:
+        msg = "Deterministic Crank-Nicolson does not support stochastic equations"
+        raise RuntimeError(msg)
+
+    dt = float(solver.info["dt"])
+    rhs_pde = solver.backend.make_pde_rhs(solver.pde, state)
+
+    maxiter = int(solver.maxiter)
+    maxerror2 = float(solver.maxerror**2)
+    alpha = float(solver.explicit_fraction)
+    size = state.data.size
+
+    def crank_nicolson_step(state_data: Array, t: float) -> Array:
+        """Perform one Crank-Nicolson step using a JAX while loop."""
+        # JAX arrays are immutable, so state_t can simply reference state_data.
+        state_t = state_data
+        rate_t = rhs_pde(state_t, t)
+
+        # The initial state is used as the first fixed-point estimate.
+        state_initial = state_data
+
+        # Loop state:
+        #   n          number of completed fixed-point iterations
+        #   state_cur  current fixed-point estimate
+        #   err        error of the most recent update
+        initial_carry: _TCarryType = (
+            jnp.asarray(0, dtype=jnp.int32),
+            state_initial,
+            jnp.asarray(jnp.inf),
+        )
+
+        def condition(carry: _TCarryType) -> Array:
+            n, _state_cur, err = carry
+            return (n < maxiter) & (err >= maxerror2)
+
+        def body(carry: _TCarryType) -> _TCarryType:
+            n, state_cur, _err = carry
+
+            # Crank-Nicolson fixed-point update
+            state_cn = state_t + 0.5 * dt * (rhs_pde(state_cur, t + dt) + rate_t)
+            state_new = alpha * state_cur + (1.0 - alpha) * state_cn
+
+            diff = state_new - state_cur
+            err = jnp.linalg.norm(diff) / size
+
+            return n + 1, state_new, err
+
+        _n, state_final, _err = jax.lax.while_loop(condition, body, initial_carry)
+
+        return state_final
+
+    return crank_nicolson_step
+
+
 def _make_fixed_stepper(solver: SolverBase, state: TField) -> JaxInnerStepperType:
     """Return a backend-level stepping function for fixed time stepping.
 
@@ -72,7 +154,10 @@ def _make_fixed_stepper(solver: SolverBase, state: TField) -> JaxInnerStepperTyp
     dt = float(solver.info["dt"])
 
     # get compiled version of a single step
-    single_step = solver._make_single_step_fixed_dt(state, dt)
+    if isinstance(solver, CrankNicolsonSolver):
+        single_step = _make_crank_nicolson_single_step(solver, state)
+    else:
+        single_step = solver._make_single_step_fixed_dt(state, dt)
     single_step = solver.backend.compile_function(single_step)
     post_step_hook = _make_post_step_hook(solver, state)
 
@@ -83,7 +168,7 @@ def _make_fixed_stepper(solver: SolverBase, state: TField) -> JaxInnerStepperTyp
         steps = max(1, round((t_end - t_start) / dt))
         for i in range(steps):
             t = t_start + i * dt
-            state_data = single_step(state_data, t)  # type: ignore
+            state_data = single_step(state_data, t)
             state_data, solver.info["post_step_data"] = post_step_hook(
                 state_data, t, solver.info["post_step_data"]
             )

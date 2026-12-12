@@ -50,9 +50,9 @@ class TorchDifferentialOperator(TorchOperatorBase):
 
         # initialize buffer for full data (including ghost cells)
         self.grid = grid
-        full_shape = (grid.dim,) * self.rank_in + tuple(n + 2 for n in self.grid.shape)
-        data_full = np.empty(full_shape, dtype=self.dtype)
-        self.register_array("data_full", data_full)
+        self.full_shape = (grid.dim,) * self.rank_in + tuple(
+            n + 2 for n in self.grid.shape
+        )
 
         if bcs is None:
             self.apply_bcs = False
@@ -72,21 +72,23 @@ class TorchDifferentialOperator(TorchOperatorBase):
         else:
             raise NotImplementedError
 
-    def set_valid(self, arr: Tensor) -> None:
+    def set_valid(self, arr: Tensor) -> Tensor:
         """Set valid data in the internal full array.
 
         Args:
             arr (:class:`torch.Tensor`):
                 The data of the valid grid points
         """
+        data_full = arr.new_empty(self.full_shape)
         if self.grid.num_axes == 1:
-            self.data_full[..., 1:-1] = arr
+            data_full[..., 1:-1] = arr
         elif self.grid.num_axes == 2:
-            self.data_full[..., 1:-1, 1:-1] = arr
+            data_full[..., 1:-1, 1:-1] = arr
         elif self.grid.num_axes == 3:
-            self.data_full[..., 1:-1, 1:-1, 1:-1] = arr
+            data_full[..., 1:-1, 1:-1, 1:-1] = arr
         else:
             raise NotImplementedError
+        return data_full
 
     def get_full_data(self, arr: Tensor, *, args: NamedTuple | None = None) -> Tensor:
         """Get full data array including ghost cells.
@@ -106,10 +108,10 @@ class TorchDifferentialOperator(TorchOperatorBase):
         """
         if self.apply_bcs:
             # `arr` only contains the valid data and we need to apply boundary
-            # conditions. We thus use the internal data `self.data_full`
-            self.set_valid(arr)
-            self.ghost_cell_setter(self.data_full, args=args)
-            return self.data_full
+            # conditions. We thus need to first obtain the full data array
+            data_full: Tensor = self.set_valid(arr)
+            data_full = self.ghost_cell_setter(data_full, args=args)
+            return data_full
 
         # Assume `arr` already contains the full data
         return arr

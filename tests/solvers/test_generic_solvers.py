@@ -39,13 +39,8 @@ SOLVER_CLASSES = [
 ]
 
 NOT_SUPPORTED = {
-    "jax": {CrankNicolsonSolver, ImplicitSolver},
-    "torch": {
-        AdamsBashforthSolver,
-        CrankNicolsonSolver,
-        ImplicitSolver,
-        RungeKuttaSolver,
-    },
+    "jax": {ImplicitSolver},
+    "torch": {AdamsBashforthSolver, ImplicitSolver, RungeKuttaSolver},
 }
 
 ALL_BACKENDS = [

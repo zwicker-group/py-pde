@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
     from ..backends.base import BackendBase
     from ..pdes.base import PDEBase
-    from ..tools.typing import NumericArray, TField
+    from ..tools.typing import TField, TNativeArray
 
 
 class ImplicitSolver(SolverBase):
@@ -49,7 +49,7 @@ class ImplicitSolver(SolverBase):
 
     def _make_single_step_fixed_dt_deterministic(
         self, state: TField, dt: float
-    ) -> Callable[[NumericArray, float], NumericArray]:
+    ) -> Callable[[TNativeArray, float], TNativeArray]:
         """Return a function doing a deterministic step with an implicit Euler scheme.
 
         Args:
@@ -71,7 +71,7 @@ class ImplicitSolver(SolverBase):
         maxerror2 = self.maxerror**2
 
         # handle deterministic version of the pde
-        def implicit_step(state_data: NumericArray, t: float) -> NumericArray:
+        def implicit_step(state_data: TNativeArray, t: float) -> TNativeArray:
             """Compiled inner loop for speed."""
             # support any backend following Python Array API
             nx = get_array_namespace(state_data)
@@ -79,24 +79,21 @@ class ImplicitSolver(SolverBase):
             nfev = 0  # count function evaluations
 
             # save state at current time point t for stepping
-            state_t = state_data.copy()
+            state_t = state_data
 
             # estimate state at next time point
-            state_data[:] = state_t + dt * rhs(state_data, t)
+            state_data = state_t + dt * rhs(state_data, t)
             state_prev = nx.empty_like(state_data)
 
             # fixed point iteration for improving state after dt
             for n in range(maxiter):
-                state_prev[:] = state_data  # keep previous state to judge convergence
+                state_prev = state_data  # keep previous state to judge convergence
                 # another iteration to improve estimate
-                state_data[:] = state_t + dt * rhs(state_data, t + dt)
+                state_data = state_t + dt * rhs(state_data, t + dt)
 
                 # calculate mean squared error to judge convergence
-                err = 0.0
-                for j in range(state_data.size):
-                    diff: NumericArray = state_data.flat[j] - state_prev.flat[j]
-                    err += (nx.conj(diff) * diff).real
-                err /= state_data.size
+                diff = state_data - state_prev
+                err = nx.linalg.norm(diff) / state_data.size
 
                 if err < maxerror2:
                     # fix point iteration converged
@@ -112,7 +109,7 @@ class ImplicitSolver(SolverBase):
 
     def _make_single_step_fixed_dt_stochastic(
         self, state: TField, dt: float
-    ) -> Callable[[NumericArray, float], NumericArray]:
+    ) -> Callable[[TNativeArray, float], TNativeArray]:
         """Return a function doing a step for a SDE with an implicit Euler scheme.
 
         Args:
@@ -147,37 +144,34 @@ class ImplicitSolver(SolverBase):
         maxerror2 = self.maxerror**2
 
         # handle deterministic version of the pde
-        def implicit_step(state_data: NumericArray, t: float) -> NumericArray:
+        def implicit_step(state_data: TNativeArray, t: float) -> TNativeArray:
             """Compiled inner loop for speed."""
             nx = get_array_namespace(state_data)
             nfev = 0  # count function evaluations
 
             # save state at current time point t for stepping
-            state_t = state_data.copy()
+            state_t = state_data
             state_prev = nx.empty_like(state_data)
 
             # evaluate deterministic part and variance without modifying field, yet
             evolution_rate = rhs(state_data, t)
 
             # add the noise to the reference state at the current time point and
-            # adept the state at the next time point iteratively below
+            # adept the state at the next time point iterat ively below
             if use_noise_variance:
                 noise_var_field = noise_var(state_data, t)
                 state_t += nx.sqrt(dt * noise_var_field * inv_cell) * gaussian_noise()
-            state_data[:] = state_t + dt * evolution_rate  # estimated new state
+            state_data = state_t + dt * evolution_rate  # estimated new state
 
             # fixed point iteration for improving state after dt
             for n in range(maxiter):
-                state_prev[:] = state_data  # keep previous state to judge convergence
+                state_prev = state_data  # keep previous state to judge convergence
                 # another iteration to improve estimate
-                state_data[:] = state_t + dt * rhs(state_data, t + dt)
+                state_data = state_t + dt * rhs(state_data, t + dt)
 
                 # calculate mean squared error to judge convergence
-                err = 0.0
-                for j in range(state_data.size):
-                    diff: NumericArray = state_data.flat[j] - state_prev.flat[j]
-                    err += (nx.conj(diff) * diff).real
-                err /= state_data.size
+                diff = state_data - state_prev
+                err = nx.linalg.norm(diff) / state_data.size
 
                 if err < maxerror2:
                     # fix point iteration converged
@@ -196,7 +190,7 @@ class ImplicitSolver(SolverBase):
 
     def _make_single_step_fixed_dt(
         self, state: TField, dt: float
-    ) -> Callable[[NumericArray, float], NumericArray]:
+    ) -> Callable[[TNativeArray, float], TNativeArray]:
         """Return a function doing a single step with an implicit Euler scheme.
 
         Args:

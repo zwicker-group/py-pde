@@ -32,16 +32,16 @@ if TYPE_CHECKING:
     from ..grids.base import GridBase
 
 # types for single numbers:
-Real = int | float  # a real number (no complex number allowed)
-Number = Real | complex | np.number  # any number, including complex numbers
+type Real = int | float  # a real number (no complex number allowed)
+type Number = Real | complex | np.number  # any number, including complex numbers
 
 # array types:
-NumericArray = np.ndarray[Any, np.dtype[np.number]]  # array of int, real, or complex
-NumberOrArray = Number | NumericArray  # number or array of numbers (incl complex)
-InexactArray = np.ndarray[Any, np.dtype[np.inexact]]  # array of real or complex numbers
+type NumericArray = np.ndarray[Any, np.dtype[np.number]]  # int, real, or complex array
+type NumberOrArray = Number | NumericArray  # number or array of numbers (incl complex)
+type InexactArray = np.ndarray[Any, np.dtype[np.inexact]]  # real or complex array
 # a floating number or an array of floating (no integers and no complex numbers)
-FloatingArray = np.ndarray[Any, np.dtype[np.floating]]  # array of real numbers
-FloatOrArray = float | np.ndarray[Any, np.dtype[np.floating]]
+type FloatingArray = np.ndarray[Any, np.dtype[np.floating]]  # array of real numbers
+type FloatOrArray = float | np.ndarray[Any, np.dtype[np.floating]]
 
 # generic array types that work for various fields or arrays
 TField = TypeVar("TField", "FieldCollection", "DataFieldBase")
@@ -239,10 +239,10 @@ class StepperType(Protocol):
         """
 
 
-class InnerStepperType(Protocol):
+class InnerStepperType[TNativeArray](Protocol):
     """General backend-level stepping-function type working with numpy arrays."""
 
-    def __call__(self, state_data: NumericArray, t_start: float, t_end: float) -> float:
+    def __call__(self, state_data: TNativeArray, t_start: float, t_end: float) -> float:
         """Advance the state given as a numpy array.
 
         Args:

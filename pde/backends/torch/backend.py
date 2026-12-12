@@ -224,7 +224,9 @@ class TorchBackend(BackendBase[torch.Tensor]):
         # only supports narrower types
         return TORCH_TO_NUMPY_DTYPE[self.get_torch_dtype(dtype)]
 
-    def numpy_to_native(self, value: Any) -> torch.Tensor:  # type: ignore
+    def numpy_to_native(  # type: ignore
+        self, value: torch.Tensor | np.ndarray | numbers.Number
+    ) -> torch.Tensor:
         """Convert values from numpy to torch representation.
 
         This method also ensures that the value is copied to the selected device.
@@ -640,7 +642,8 @@ class TorchBackend(BackendBase[torch.Tensor]):
         # directly since sympy does not work well with numpy arrays.
         if constants:
             const_values = tuple(
-                self.numpy_to_native(expression.consts[c]) for c in constants
+                self.numpy_to_native(expression.consts[c])  # type: ignore
+                for c in constants
             )
 
             func = self.compile_function(func)

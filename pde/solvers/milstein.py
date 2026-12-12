@@ -20,7 +20,7 @@ from .euler import _DUMMY_FUNCTION_2ARGS, EulerSolver
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from pde.tools.typing import NumericArray, TField
+    from pde.tools.typing import TField, TNativeArray
 
     from ..backends.base import BackendBase
     from ..pdes.base import PDEBase
@@ -57,7 +57,7 @@ class MilsteinSolver(EulerSolver):
 
     def _make_single_step_fixed_dt_stochastic(
         self, state: TField, dt: float
-    ) -> Callable[[NumericArray, float], NumericArray]:
+    ) -> Callable[[TNativeArray, float], TNativeArray]:
         """Make a Euler-Milstein single-step update with fixed time step.
 
         Info:
@@ -100,7 +100,7 @@ class MilsteinSolver(EulerSolver):
         # noise variance scales with inverse cell volumes
         inv_cell = 1 / state.grid.cell_volumes
 
-        def single_step(state_data: NumericArray, t: float) -> NumericArray:
+        def single_step(state_data: TNativeArray, t: float) -> TNativeArray:
             """Perform a single Euler-Milstein step."""
             # support any backend following Python Array API
             nx = get_array_namespace(state_data)

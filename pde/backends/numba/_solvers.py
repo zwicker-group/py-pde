@@ -93,7 +93,7 @@ def _make_fixed_stepper(solver: SolverBase, state: TField) -> InnerStepperType:
     @jit(compiled_stepper_signature, backend=solver.backend)
     def compiled_stepper(
         state_data: NumericArray, t_start: float, steps: int, post_step_data: Any
-    ) -> tuple[float, Any]:
+    ) -> tuple[NumericArray, float, Any]:
         """Perform `steps` steps with fixed time steps."""
         for i in range(steps):
             # calculate the right hand side
@@ -101,7 +101,7 @@ def _make_fixed_stepper(solver: SolverBase, state: TField) -> InnerStepperType:
             state_data = single_step(state_data, t)
             state_data, post_step_data = post_step_hook(state_data, t, post_step_data)
 
-        return t + dt, post_step_data
+        return state_data, t + dt, post_step_data
 
     def fixed_stepper(state_data: NumericArray, t_start: float, t_end: float) -> float:
         """Advance `state` from `t_start` to `t_end` using fixed steps."""
@@ -109,7 +109,7 @@ def _make_fixed_stepper(solver: SolverBase, state: TField) -> InnerStepperType:
         post_step_data = solver.info["post_step_data"]
         # call the stepping function with fixed time steps
         t_last: float
-        t_last, solver.info["post_step_data"] = compiled_stepper(
+        state_data[:], t_last, solver.info["post_step_data"] = compiled_stepper(
             state_data, t_start, steps, post_step_data
         )
         solver.info["steps"] += steps

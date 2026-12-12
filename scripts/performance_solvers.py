@@ -184,7 +184,7 @@ if __name__ == "__main__":
         equation="cahn-hilliard",
         t_range=10,
         size=512,
-        backends=[TorchBackend(device="mps", name="torch-mps"), "torch"],
+        backends=["jax", TorchBackend(device="mps", name="torch-mps"), "torch"],
     )
 
 

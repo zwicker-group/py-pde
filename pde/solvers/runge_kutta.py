@@ -18,7 +18,7 @@ from .base import AdaptiveSolverBase
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from ..tools.typing import NumericArray, TField
+    from ..tools.typing import TField, TNativeArray
 
 
 class RungeKuttaSolver(AdaptiveSolverBase):
@@ -28,7 +28,7 @@ class RungeKuttaSolver(AdaptiveSolverBase):
 
     def _make_single_step_fixed_dt(
         self, state: TField, dt: float
-    ) -> Callable[[NumericArray, float], NumericArray]:
+    ) -> Callable[[TNativeArray, float], TNativeArray]:
         """Make a function performing an explicit fourth-order Runge-Kutta step.
 
         Args:
@@ -49,7 +49,7 @@ class RungeKuttaSolver(AdaptiveSolverBase):
         # obtain functions determining how the PDE is evolved
         rhs = self.backend.make_pde_rhs(self.pde, state)
 
-        def single_step(state_data: NumericArray, t: float) -> NumericArray:
+        def single_step(state_data: TNativeArray, t: float) -> TNativeArray:
             """Compiled inner loop for speed."""
             # calculate the intermediate values in Runge-Kutta
             k1 = dt * rhs(state_data, t)
@@ -67,7 +67,7 @@ class RungeKuttaSolver(AdaptiveSolverBase):
 
     def _make_single_step_error_estimate(
         self, state: TField
-    ) -> Callable[[NumericArray, float, float], tuple[NumericArray, float]]:
+    ) -> Callable[[TNativeArray, float, float], tuple[TNativeArray, float]]:
         """Make a single-step error estimator using Runge-Kutta-Fehlberg.
 
         Args:
@@ -125,8 +125,8 @@ class RungeKuttaSolver(AdaptiveSolverBase):
         c5 = -1 / 5
 
         def single_step_error_estimate(
-            state_data: NumericArray, t: float, dt: float
-        ) -> tuple[NumericArray, float]:
+            state_data: TNativeArray, t: float, dt: float
+        ) -> tuple[TNativeArray, float]:
             """Basic helper used to estimate the local truncation error."""
             # support any backend following Python Array API
             nx = get_array_namespace(state_data)
