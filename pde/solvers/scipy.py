@@ -82,6 +82,10 @@ class ScipySolver(SolverBase):
         def rhs_helper(t: float, state_flat: NumericArray) -> NumericArray:
             """Helper function to provide the correct call convention."""
             state_native = self.backend.numpy_to_native(state_flat.reshape(shape))
+            if self.backend.implementation == "torch":
+                # For torch backends, we need to supply the time as a native array since
+                # otherwise the RHS will be recompiled at each call.
+                t = self.backend.numpy_to_native(t)
             rhs_native = rhs(state_native, t)
             rhs_value = self.backend.native_to_numpy(rhs_native)
             y = np.broadcast_to(rhs_value, shape).flat

@@ -8,7 +8,9 @@ from __future__ import annotations
 import datetime  # noqa: ICN001
 import logging
 import math
+import numbers
 import time
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from .. import __version__
@@ -103,14 +105,17 @@ class Controller:
                 of two numbers is given they are used as start and end time.
         """
         # determine time range
-        try:
-            self._t_range: tuple[float, float] = (0, float(value))  # type: ignore
-        except TypeError as err:  # assume a single number was given
-            if len(value) == 2:  # type: ignore
-                self._t_range = tuple(value)  # type: ignore
+        if isinstance(value, numbers.Number):
+            self._t_range: tuple[float, float] = (0.0, float(value))
+        elif isinstance(value, Sequence):
+            if len(value) == 2:
+                self._t_range = (float(value[0]), float(value[1]))
             else:
                 msg = "t_range must be set to a single number or a tuple of two numbers"
-                raise ValueError(msg) from err
+                raise ValueError(msg)
+        else:
+            msg = "t_range must be set to a single number or a tuple of two numbers"
+            raise TypeError(msg)
 
     def _get_stop_handler(self) -> Callable[[Exception, float], tuple[int, str]]:
         """Return function that handles messaging."""
