@@ -158,6 +158,14 @@ class nested_plotting_check:
             self.__class__._is_plotting = False
 
 
+def is_current_figure(fig) -> bool:
+    """Return whether `fig` is Matplotlib's active pyplot figure."""
+    from matplotlib._pylab_helpers import Gcf
+
+    manager = Gcf.get_active()
+    return manager is not None and manager.canvas.figure is fig
+
+
 @contextlib.contextmanager
 def disable_interactive():
     """Context manager disabling the interactive mode of matplotlib.
@@ -601,6 +609,7 @@ class PlotContextBase(ABC):
         *,
         title: str | None = None,
         show: bool = True,
+        interactive: bool | None = None,
     ):
         """
         Args:
@@ -612,6 +621,10 @@ class PlotContextBase(ABC):
                 The title shown in the plot.
             show (bool):
                 Whether rendered figures and widgets should be displayed.
+            interactive (bool, optional):
+                Enable or disable interactive mode while the context is active. If
+                ``None``, leave the mode unchanged on entry. The previous mode is
+                restored on exit.
         """
         if mode not in {"update", "rebuild"}:
             msg = "mode must be either 'update' or 'rebuild'"
@@ -619,10 +632,12 @@ class PlotContextBase(ABC):
 
         self.mode = mode
         self.show = show
+        self.interactive = interactive
 
+        self._entered = False
+        self._interactive_before_context: bool | None = None
         self.title = title
         self.fig = None
-        self._entered = False
         self._title_obj = None
 
     @property
@@ -636,49 +651,78 @@ class PlotContextBase(ABC):
         if self._entered:
             msg = "Plot context cannot be entered recursively"
             raise RuntimeError(msg)
+        assert not self._entered
 
-        if self.fig is not None:
-            if self.mode == "rebuild":
-                # close previous figure, so we can rebuild
-                with contextlib.suppress(Exception):
-                    plt.close(self.fig)
-                self.fig = None
-                self._title_obj = None
-            if self.mode == "update":
-                # set saved figure as current figure
-                plt.figure(self.fig.number)
+        self._interactive_before_context = plt.isinteractive()
+        try:
+            if self.interactive is not None:
+                plt.interactive(self.interactive)
 
-        self._entered = True
+            if self.fig is not None:
+                if self.mode == "rebuild":
+                    # close previous figure, so we can rebuild
+                    with contextlib.suppress(Exception):
+                        plt.close(self.fig)
+                    self.fig = None
+                    self._title_obj = None
+                if self.mode == "update":
+                    # set saved figure as current figure
+                    plt.figure(self.fig.number)
+
+            self._entered = True
+        finally:
+            if not self._entered:
+                self._reset_context()
         return self
 
     def __exit__(self, exc_type, exc_value, traceback):
         import matplotlib.pyplot as plt
 
-        # A user could technically create another figure inside the
-        # context. Capture the pyplot current figure in that case.
-        self.fig = plt.gcf()
+        try:
+            # A user could technically create another figure inside the
+            # context. Capture the pyplot current figure in that case.
+            if self.fig is None:
+                self.fig = plt.gcf()
+                self._title_obj = None
+            elif not is_current_figure(self.fig):
+                _logger.warning(
+                    "User created new figure instead of reusing previous one"
+                )
+                self.fig = plt.gcf()
+                self._title_obj = None
 
-        # update title
-        if self.title is not None:
-            if self._title_obj is None:
-                if len(self.fig.axes) == 1:
-                    # The figure contains only a single axis, indicating that it is
-                    # composed of a single panel
-                    self._title_obj = plt.title(self.title)
+            # update title
+            if self.title is not None:
+                if self._title_obj is None:
+                    if len(self.fig.axes) == 1:
+                        # The figure contains only a single axis, indicating that it is
+                        # composed of a single panel
+                        self._title_obj = plt.title(self.title)
 
+                    else:
+                        # The figure contains multiple axes. This is an indication that
+                        # the figure consists of multiple panels, although insets and
+                        # colorbars also count as additional axes
+                        self._title_obj = plt.suptitle(self.title)
                 else:
-                    # The figure contains multiple axes. This is an indication that
-                    # the figure consists of multiple panels, although insets and
-                    # colorbars also count as additional axes
-                    self._title_obj = plt.suptitle(self.title)
-            else:
-                self._title_obj.set_text(self.title)
+                    self._title_obj.set_text(self.title)
 
-        if exc_type is None:
-            self._render()
+            # output the figure using a specific plot context
+            if exc_type is None:
+                self._render()
+        finally:
+            self._reset_context()
+        return False
+
+    def _reset_context(self) -> None:
+        """Restore the state from before entering the context."""
+        import matplotlib.pyplot as plt
 
         self._entered = False
-        return False
+        interactive = self._interactive_before_context
+        self._interactive_before_context = None
+        if interactive is not None:
+            plt.interactive(interactive)
 
     @abstractmethod
     def _render(self) -> None:
@@ -701,37 +745,6 @@ class MatplotlibPlotContext(PlotContextBase):
     This requires an interactive backend, for example ``QtAgg``, ``TkAgg``,
     or ``macos``. It does not provide live updates with the ``Agg`` backend.
     """
-
-    def __init__(
-        self,
-        mode: PlotMode = "update",
-        *,
-        title: str | None = None,
-        show: bool = True,
-        interactive: bool = True,
-    ):
-        """
-        Args:
-            mode (str):
-                ``"update"`` reuses one figure or ``"rebuild"`` creates a new figure
-                on each context entry.
-            title (str):
-                The title shown in the plot.
-            show (bool):
-                Whether the rendered figure should be displayed.
-            interactive (bool):
-                Whether to enable Matplotlib's interactive mode while context is active.
-        """
-        super().__init__(mode=mode, title=title, show=show)
-        self.interactive = interactive
-
-    def __enter__(self):
-        import matplotlib.pyplot as plt
-
-        if self.interactive:
-            plt.ion()
-
-        return super().__enter__()
 
     def _render(self) -> None:
         import matplotlib.pyplot as plt
@@ -779,43 +792,29 @@ class JupyterPlotContext(PlotContextBase):
             dpi (float, optional):
                 Resolution used to render the PNG image.
         """
-        import matplotlib.pyplot as plt
-
-        # Creating the initial figure must also happen with interactive mode
-        # disabled, otherwise Jupyter might queue it for automatic display.
-        self._interactive_before_creation = plt.isinteractive()
-        plt.ioff()
-
-        try:
-            super().__init__(mode=mode, title=title, show=show)
-        finally:
-            if self._interactive_before_creation:
-                plt.ion()
-
+        super().__init__(mode=mode, title=title, show=show, interactive=False)
         self.dpi = dpi
         self._image_widget = None
         self._widget_displayed = False
-        self._interactive_before_context = None
 
     def __enter__(self):
-        import matplotlib.pyplot as plt
         from IPython.display import display
         from ipywidgets import Image
 
-        # Disable Matplotlib's automatic inline rendering while plotting.
-        # The context itself renders the figure into the Image widget.
-        self._interactive_before_context = plt.isinteractive()
-        plt.ioff()
         is_initial = self.initial_plot
         context = super().__enter__()
+        entered = False
+        try:
+            if is_initial and self._image_widget is None:
+                self._image_widget = Image(value=b"", format="png")
 
-        if is_initial and self._image_widget is None:
-            self._image_widget = Image(value=b"", format="png")
-
-        if self.show and not self._widget_displayed:
-            display(self._image_widget)
-            self._widget_displayed = True
-
+            if self.show and not self._widget_displayed:
+                display(self._image_widget)
+                self._widget_displayed = True
+            entered = True
+        finally:
+            if not entered:
+                self._reset_context()
         return context
 
     def _render(self) -> None:
@@ -829,18 +828,6 @@ class JupyterPlotContext(PlotContextBase):
         self.fig.savefig(buffer, format="png", dpi=self.dpi or self.fig.dpi)
 
         self._image_widget.value = buffer.getvalue()
-
-    def __exit__(self, exc_type, exc_value, traceback):
-        import matplotlib.pyplot as plt
-
-        try:
-            return super().__exit__(exc_type, exc_value, traceback)
-        finally:
-            # Restore the user's previous Matplotlib interactive-mode setting.
-            if self._interactive_before_context:
-                plt.ion()
-
-            self._interactive_before_context = None
 
     def close(self) -> None:
         """Close the figure and persistent Jupyter widget."""

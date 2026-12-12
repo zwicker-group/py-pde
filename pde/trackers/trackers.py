@@ -434,12 +434,13 @@ class PlotTracker(TransformedTrackerBase):
         plot_data = self._transform(state, t_first)
 
         # determine whether the plot method exposes an update mechanism
-        if hasattr(plot_data.plot, "update_method"):
+        if getattr(plot_data.plot, "update_method", None):
             mode: PlotMode = "update"
         else:
             mode = "rebuild"
         self._logger.info('Update method: "%s"', mode)
 
+        # generate the plot context, which handles the output
         self._context = get_plot_context(
             mode=mode, show=self.show, title="Initializing..."
         )
@@ -450,7 +451,6 @@ class PlotTracker(TransformedTrackerBase):
             if self.tight_layout:
                 plt.gcf().tight_layout()
 
-        # self._logger.info('Update method: "%s"', self._update_method)
         self._last_update = time.monotonic()
         return super().initialize(state, info=info)
 
