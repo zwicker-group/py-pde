@@ -15,6 +15,7 @@ from ...solvers import (
     AdamsBashforthSolver,
     CrankNicolsonSolver,
     EulerSolver,
+    ImplicitSolver,
     RungeKuttaSolver,
     ScipySolver,
 )
@@ -156,6 +157,9 @@ def _make_fixed_stepper(solver: SolverBase, state: TField) -> JaxInnerStepperTyp
     # get compiled version of a single step
     if isinstance(solver, CrankNicolsonSolver):
         single_step = _make_crank_nicolson_single_step(solver, state)
+    elif isinstance(solver, ImplicitSolver):
+        msg = "ImplicitSolver is not available for jax backend."
+        raise NotImplementedError(msg)
     else:
         single_step = solver._make_single_step_fixed_dt(state, dt)
     single_step = solver.backend.compile_function(single_step)
