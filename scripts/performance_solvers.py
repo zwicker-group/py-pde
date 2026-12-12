@@ -25,6 +25,7 @@ from pde import (
 from pde.backends.base import BackendBase
 from pde.solvers import (
     AdamsBashforthSolver,
+    CrankNicolsonSolver,
     EulerSolver,
     RungeKuttaSolver,
     ScipySolver,
@@ -132,7 +133,7 @@ def main(
 
     for backend in backends:
         backend_name = backend.name if isinstance(backend, BackendBase) else backend
-        print(f"\nBACKEND={backend_name}:")
+        print(f"\nBACKEND = {backend_name}")
 
         # define all solvers to be tested
         solvers = {
@@ -148,7 +149,7 @@ def main(
             ),
             # "Implicit": (1e-2, ImplicitSolver(eq, backend=backend)),
             "Adams-Bashforth": (1e-2, AdamsBashforthSolver(eq, backend=backend)),
-            # "Crank-Nicolson": (1e-2, CrankNicolsonSolver(eq, backend=backend)),
+            "Crank-Nicolson": (1e-2, CrankNicolsonSolver(eq, backend=backend)),
             "Scipy": (None, ScipySolver(eq, backend=backend)),
         }
 
@@ -183,9 +184,8 @@ if __name__ == "__main__":
         equation="cahn-hilliard",
         t_range=10,
         size=512,
-        backends=["numba", "jax", "torch"],
+        backends=["numba", "jax", "torch", "torch:mps"],
     )
-    # TorchBackend(device="mps", name="torch-mps")
 
 # REFERENCE MEASUREMENTS
 #
@@ -195,22 +195,39 @@ if __name__ == "__main__":
 # EQUATION: ∂c/∂t = ∇²(c³ - c - ∇²c)
 # TIME RANGE: t_range=10
 #
-# BACKEND=numba:
-#            Euler, fixed: runtime=43.7     error=0.001129    dt=0.001
-#         Euler, adaptive: runtime=3.91     error=0.02308     dt=0.00044 .. 0.116
-#      Runge-Kutta, fixed: runtime=19.8     error=0.0001643   dt=0.01
-#   Runge-Kutta, adaptive: runtime=8.25     error=0.000292    dt=0.01 .. 0.0733
-#                Implicit: runtime=11.6     error=0.01193     dt=0.01
-#         Adams-Bashforth: runtime=13.3     error=0.008489    dt=0.01
-#          Crank-Nicolson: runtime=16.9     error=0.001136    dt=0.01
-#                   Scipy: runtime=9.35     error=0.05862     dt=automatic
-#
-# BACKEND=torch:
-#            Euler, fixed: runtime=38       error=0.00119     dt=0.001
-#         Euler, adaptive: runtime=3.63     error=0.02405     dt=0.000412 .. 0.138
-#      Runge-Kutta, fixed: runtime=17.1     error=0.0001651   dt=0.01
-#   Runge-Kutta, adaptive: runtime=6.52     error=0.000277    dt=0.01 .. 0.0731
-#                Implicit: runtime=122      error=0.01245     dt=0.01
-#         Adams-Bashforth: runtime=8.17     error=0.008977    dt=0.01
-#          Crank-Nicolson: runtime=120      error=0.001201    dt=0.01
-#                   Scipy: runtime=7.06     error=0.1588      dt=automatic
+# BACKEND = numba
+#            Euler, fixed: runtime=25.3     error=0.001197    dt=0.001
+#         Euler, adaptive: runtime=2.15     error=0.02341     dt=0.000444 .. 0.116
+#      Runge-Kutta, fixed: runtime=11.5     error=0.0001644   dt=0.01
+#   Runge-Kutta, adaptive: runtime=4.4      error=0.0002322   dt=0.01 .. 0.0741
+#         Adams-Bashforth: runtime=5.3      error=0.00881     dt=0.01
+#          Crank-Nicolson: runtime=9.69     error=0.001185    dt=0.01
+#                   Scipy: runtime=6.36     error=0.1001      dt=automatic
+
+# BACKEND = jax
+#            Euler, fixed: runtime=10.4     error=0.007732    dt=0.001
+#         Euler, adaptive: runtime=1.69     error=0.02276     dt=0.000444 .. 0.122
+#      Runge-Kutta, fixed: runtime=3.95     error=0.000173    dt=0.01
+#   Runge-Kutta, adaptive: runtime=2.5      error=0.0001873   dt=0.01 .. 0.0741
+#         Adams-Bashforth: runtime=3.23     error=0.00881     dt=0.01
+#          Crank-Nicolson: runtime=3.21     error=0.001201    dt=0.01
+#                   Scipy: runtime=5.91     error=0.09993     dt=automatic
+
+# BACKEND = torch
+#            Euler, fixed: runtime=68       error=0.001197    dt=0.001
+#         Euler, adaptive: runtime=5.98     error=0.0234      dt=0.000444 .. 0.116
+#      Runge-Kutta, fixed: runtime=30.5     error=0.0001646   dt=0.01
+#   Runge-Kutta, adaptive: runtime=13.7     error=0.0002316   dt=0.01 .. 0.0741
+#         Adams-Bashforth: runtime=15.5     error=0.00881     dt=0.01
+#          Crank-Nicolson: runtime=39.4     error=0.001185    dt=0.01
+#                   Scipy: runtime=11.4     error=0.1001      dt=automatic
+
+# BACKEND = torch:mps
+#  mps device doesn't support float64, so we use float32 instead
+#            Euler, fixed: runtime=0.838    error=0.007871    dt=0.001
+#         Euler, adaptive: runtime=0.252    error=0.02411     dt=0.000444 .. 0.131
+#      Runge-Kutta, fixed: runtime=0.22     error=0.0001837   dt=0.01
+#   Runge-Kutta, adaptive: runtime=0.253    error=0.000247    dt=0.01 .. 0.0741
+#         Adams-Bashforth: runtime=0.108    error=0.008811    dt=0.01
+#          Crank-Nicolson: runtime=0.989    error=0.001195    dt=0.01
+#                   Scipy: runtime=4.08     error=0.1002      dt=automatic

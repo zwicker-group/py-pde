@@ -11,7 +11,8 @@ sys.path.insert(0, str(PACKAGE_PATH))
 import numba as nb
 import numpy as np
 
-from pde import CylindricalSymGrid, ScalarField, SphericalSymGrid, UnitGrid, config
+from pde import ScalarField, config, get_backend
+from pde.grids import CylindricalSymGrid, SphericalSymGrid, UnitGrid
 from pde.grids.boundaries import BoundariesList
 from pde.tools.misc import estimate_computation_speed
 
@@ -259,6 +260,7 @@ def test_cartesian(shape: tuple[int, int], periodic: bool) -> None:
         "numba",
         "scipy",
     ]:
+        # get the function that calculates the laplace operator
         if method == "CUSTOM":
             laplace = numba_laplace_2d(shape, periodic=periodic)
         elif method == "OPTIMIZED":
@@ -272,7 +274,9 @@ def test_cartesian(shape: tuple[int, int], periodic: bool) -> None:
         elif method == "TORCH":
             laplace, field_data = torch_2d_periodic(field.data, periodic=periodic)
         elif method in {"numba", "jax", "torch", "scipy"}:
-            laplace = grid.make_operator("laplace", bc=bcs, backend=method)
+            backend = get_backend(method)
+            laplace = grid.make_operator("laplace", bc=bcs, backend=backend)
+            field_data = backend.numpy_to_native(field.data)
         else:
             msg = f"Unknown method `{method}`"
             raise ValueError(msg)
@@ -283,7 +287,7 @@ def test_cartesian(shape: tuple[int, int], periodic: bool) -> None:
                 result = laplace(field._data_full)
                 np.testing.assert_allclose(result, expected.data, atol=1e-5, rtol=1e-5)
                 speed = estimate_computation_speed(laplace, field._data_full)
-        elif method == "TORCH":
+        elif method in {"TORCH", "numba", "jax", "torch", "scipy"}:
             result = laplace(field_data)
             np.testing.assert_allclose(result, expected.data, rtol=1e-5, atol=1e-6)
             speed = estimate_computation_speed(laplace, field_data)
@@ -369,5 +373,4 @@ def main():
 
 
 if __name__ == "__main__":
-    test_cartesian((1024, 1024), periodic=True)
-    # main()
+    main()

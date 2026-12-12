@@ -135,6 +135,8 @@ class TorchStepper(TorchOperatorBase):
 
 
 class TorchEulerStepper(TorchStepper):
+    """Explicit classical Euler stepper using PyTorch"""
+
     def __init__(self, solver: EulerSolver, state: TField):
         """Initialize the explicit Euler single-step module.
 
@@ -154,7 +156,7 @@ class TorchEulerStepper(TorchStepper):
 
 
 class TorchRungeKuttaStepper(TorchStepper):
-    """Explicit classical fourth-order Runge-Kutta stepper."""
+    """Explicit classical fourth-order Runge-Kutta stepper using PyTorch"""
 
     def __init__(self, solver: RungeKuttaSolver, state: TField):
         """Initialize the explicit Runge-Kutta single-step module."""
@@ -194,8 +196,8 @@ class TorchCrankNicolsonStepper(TorchStepper):
             solver:
                 The Crank-Nicolson solver defining the numerical parameters.
             state:
-                Example field used to determine the data type and construct
-                the PDE right-hand side.
+                Example field used to determine the data type and construct the PDE
+                right-hand side.
         """
         assert isinstance(solver.backend, TorchBackend)
 
@@ -216,9 +218,8 @@ class TorchCrankNicolsonStepper(TorchStepper):
         The fixed-point iteration stops as soon as the update norm is below
         ``maxerror2`` or when ``maxiter`` iterations have been performed.
 
-        This method uses ``torch.while_loop`` and is therefore suitable for
-        use with ``torch.compile``. No additional RHS evaluations are made
-        after convergence.
+        This method uses ``torch.while_loop`` and is therefore suitable for use with
+        ``torch.compile``. No additional RHS evaluations are made after convergence.
         """
         # Keep time values as tensors. In particular, this avoids recompiling
         # the RHS merely because `t` changes from one solver step to the next.
@@ -229,21 +230,22 @@ class TorchCrankNicolsonStepper(TorchStepper):
         maxerror2 = self.maxerror2
         size = state_data.numel()
 
+        # Ensure the initial carried state has standard contiguous layout.
+        state_initial = state_data.contiguous()
+
         # Retain a distinct immutable-in-practice reference state. The clone
         # also avoids aliasing state_t and state_cur in torch.while_loop.
         state_t = state_data.clone()
-        rate_t = self.rhs(state_t, t)
+        rate_t = self.rhs(state_t, t).contiguous()
 
         # torch.linalg.vector_norm returns a real scalar, including for
         # complex-valued state data.
-        err0 = torch.full(
-            (), float("inf"), dtype=scalar_dtype, device=state_data.device
-        )
+        err0 = torch.full((), np.inf, dtype=scalar_dtype, device=state_data.device)
         n0 = torch.zeros((), dtype=torch.int64, device=state_data.device)
 
         # state_t, rate_t, t_tensor, and dt_tensor are included in the loop
         # carry so the loop body depends only on its explicit tensor inputs.
-        initial_carry = (n0, state_data, err0)
+        initial_carry = (n0, state_initial, err0)
 
         def condition(n: Tensor, state_cur: Tensor, err: Tensor) -> Tensor:
             """Continue while not converged and below the iteration limit."""
@@ -257,8 +259,9 @@ class TorchCrankNicolsonStepper(TorchStepper):
             """Perform one fixed-point iteration."""
             del err
 
-            state_cn = state_t + 0.5 * dt * (self.rhs(state_cur, t + dt) + rate_t)
-            state_new = alpha * state_cur + (1.0 - alpha) * state_cn
+            rate_cur = self.rhs(state_cur, t + dt).contiguous()
+            state_cn = state_t + 0.5 * dt * (rate_cur + rate_t)
+            state_new = (alpha * state_cur + (1.0 - alpha) * state_cn).contiguous()
 
             error = torch.linalg.vector_norm(state_new - state_cur) / size
 
@@ -272,9 +275,9 @@ class TorchCrankNicolsonStepper(TorchStepper):
 class TorchAdamsBashforthStepper(TorchStepper):
     """Explicit second-order Adams-Bashforth stepper.
 
-    The first call initializes the required history automatically using an
-    Euler extrapolation. Later calls are assumed to continue the same
-    trajectory with the same fixed time step.
+    The first call initializes the required history automatically using an Euler
+    extrapolation. Later calls are assumed to continue the same trajectory with the same
+    fixed time step.
     """
 
     state_prev: Tensor
@@ -309,12 +312,7 @@ class TorchAdamsBashforthStepper(TorchStepper):
         """Reset the multistep history before starting a new trajectory."""
         self.history_initialized.zero_()
 
-    def single_step(
-        self,
-        state_data: Tensor,
-        t: Tensor,
-        dt: Tensor,
-    ) -> Tensor:
+    def single_step(self, state_data: Tensor, t: Tensor, dt: Tensor) -> Tensor:
         """Perform one second-order Adams-Bashforth step.
 
         The first invocation initializes the virtual previous state as
@@ -351,6 +349,8 @@ class TorchAdamsBashforthStepper(TorchStepper):
 
 
 class TorchEulerMaruyamaStepper(TorchEulerStepper):
+    """Euler-Maruyama stepper implemented in PyTorch"""
+
     def __init__(self, solver: EulerSolver, state: TField):
         """Initialize the Euler-Maruyama single-step module."""
         super().__init__(solver, state)
@@ -391,6 +391,8 @@ class TorchEulerMaruyamaStepper(TorchEulerStepper):
 
 
 class TorchEulerMilsteinStepper(TorchEulerStepper):
+    """Euler-Milstein stepper implemented in PyTorch"""
+
     def __init__(self, solver: MilsteinSolver, state: TField):
         """Initialize the Euler-Milstein single-step module."""
         super().__init__(solver, state)
@@ -425,6 +427,8 @@ class TorchEulerMilsteinStepper(TorchEulerStepper):
 
 
 class TorchFixedSolver(TorchOperatorBase):
+    """Solver that calls a stepper with fixed time steps implemented in PyTorch"""
+
     def __init__(
         self,
         stepper: TorchStepper,
@@ -551,7 +555,7 @@ def _make_fixed_stepper(solver: SolverBase, state: TField) -> TorchInnerStepperT
 
 
 class TorchAdaptiveSolverBase(TorchOperatorBase):
-    """Base module for adaptive time integrator."""
+    """Base module for adaptive time steppers."""
 
     atol = 1e-6
     dt: Tensor
@@ -568,7 +572,7 @@ class TorchAdaptiveSolverBase(TorchOperatorBase):
         dt_max: float,
         dtype: DTypeLike,
     ):
-        """Initialize an adaptive time integrator.
+        """Initialize an adaptive time stepper
 
         Args:
             dt_init (:class:`Tensor`):
@@ -654,14 +658,14 @@ class TorchAdaptiveSolverBase(TorchOperatorBase):
 
         Returns:
             tuple:
-                A tuple ``(state, t)`` containing the final state and the reached
-                final time.
+                A tuple ``(state, t)`` containing the final state and the reached final
+                time.
         """
         raise NotImplementedError
 
 
 class TorchAdaptiveEulerSolver(TorchAdaptiveSolverBase):
-    """Adaptive time integrator optimized for the explicit Euler scheme."""
+    """Adaptive time stepper for the explicit Euler scheme."""
 
     def __init__(
         self,
@@ -675,7 +679,7 @@ class TorchAdaptiveEulerSolver(TorchAdaptiveSolverBase):
         dt_max: float,
         dtype: DTypeLike,
     ):
-        """Initialize an adaptive Euler integrator.
+        """Initialize an adaptive Euler stepper.
 
         Args:
             rhs (callable):
@@ -777,7 +781,7 @@ class TorchAdaptiveEulerSolver(TorchAdaptiveSolverBase):
 
 
 class TorchAdaptiveRungeKuttaSolver(TorchAdaptiveSolverBase):
-    """Adaptive Runge-Kutta-Fehlberg 4(5) time integrator."""
+    """Adaptive Runge-Kutta-Fehlberg 4(5) time stepper."""
 
     def __init__(
         self,
@@ -791,7 +795,7 @@ class TorchAdaptiveRungeKuttaSolver(TorchAdaptiveSolverBase):
         dt_max: float,
         dtype: DTypeLike,
     ):
-        """Initialize the adaptive Runge-Kutta-Fehlberg integrator."""
+        """Initialize the adaptive Runge-Kutta-Fehlberg stepper."""
         super().__init__(
             dt_init,
             post_step_hook,
