@@ -23,7 +23,6 @@ from pde import (
     UnitGrid,
 )
 from pde.backends.base import BackendBase
-from pde.backends.torch import TorchBackend
 from pde.solvers import (
     AdamsBashforthSolver,
     EulerSolver,
@@ -184,9 +183,9 @@ if __name__ == "__main__":
         equation="cahn-hilliard",
         t_range=10,
         size=512,
-        backends=[TorchBackend(device="mps", name="torch-mps"), "torch"],
+        backends=["numba", "jax", "torch"],
     )
-
+    # TorchBackend(device="mps", name="torch-mps")
 
 # REFERENCE MEASUREMENTS
 #

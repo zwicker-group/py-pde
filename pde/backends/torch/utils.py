@@ -4,6 +4,7 @@
 """
 
 from collections.abc import Callable
+from numbers import Number
 
 import numpy as np
 import torch
@@ -25,7 +26,9 @@ class TorchOperatorBase(torch.nn.Module):
         super().__init__()
         self.dtype = np.dtype(dtype)
 
-    def register_array(self, name: str, arr: np.ndarray | torch.Tensor) -> None:
+    def register_array(
+        self, name: str, arr: Number | np.ndarray | torch.Tensor
+    ) -> None:
         """Register an array as a buffer in the torch module.
 
         Args:
@@ -35,7 +38,7 @@ class TorchOperatorBase(torch.nn.Module):
                 The array to register. If a numpy array is provided, it will be
                 converted to a torch tensor with the appropriate dtype.
         """
-        if isinstance(arr, np.ndarray):
+        if isinstance(arr, (Number, np.ndarray)):
             tensor = torch.from_numpy(np.asarray(arr, dtype=self.dtype))
         elif isinstance(arr, torch.Tensor):
             tensor = arr

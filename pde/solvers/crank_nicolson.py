@@ -7,8 +7,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import numpy as np
-
+from ..tools.misc import get_array_namespace
 from .base import ConvergenceError, SolverBase
 
 if TYPE_CHECKING:
@@ -16,7 +15,7 @@ if TYPE_CHECKING:
 
     from ..backends.base import BackendBase
     from ..pdes.base import PDEBase
-    from ..tools.typing import NumericArray, TField
+    from ..tools.typing import TField, TNativeArray
 
 
 class CrankNicolsonSolver(SolverBase):
@@ -53,7 +52,7 @@ class CrankNicolsonSolver(SolverBase):
 
     def _make_single_step_fixed_dt(
         self, state: TField, dt: float
-    ) -> Callable[[NumericArray, float], NumericArray]:
+    ) -> Callable[[TNativeArray, float], TNativeArray]:
         """Return a function performing one Crank–Nicolson step.
 
         Args:
@@ -76,40 +75,38 @@ class CrankNicolsonSolver(SolverBase):
         α = self.explicit_fraction
 
         # handle deterministic version of the pde
-        def crank_nicolson_step(state_data: NumericArray, t: float) -> NumericArray:
+        def crank_nicolson_step(state_data: TNativeArray, t: float) -> TNativeArray:
             """Compilable inner loop for speed."""
+            # support any backend following Python Array API
+            nx = get_array_namespace(state_data)
             nfev = 0  # count function evaluations
 
             # keep values at the current time t point used in iteration
-            state_t = state_data.copy()
+            state_t = state_data
             rate_t = rhs(state_t, t)
-
-            # new state is weighted average of explicit and Crank-Nicolson steps
-            state_cn = state_t + dt / 2 * (rhs(state_data, t + dt) + rate_t)
-            state_data[:] = α * state_data + (1 - α) * state_cn
-            state_prev = np.empty_like(state_data)
+            state_cur: TNativeArray = state_data
 
             # fixed point iteration for improving state after dt
             for n in range(maxiter):
-                state_prev[:] = state_data  # keep previous state to judge convergence
+                state_prev = state_cur  # keep previous state to judge convergence
+
                 # new state is weighted average of explicit and Crank-Nicolson steps
-                state_cn = state_t + dt / 2 * (rhs(state_data, t + dt) + rate_t)
-                state_data[:] = α * state_data + (1 - α) * state_cn
+                state_cn = state_t + 0.5 * dt * (rhs(state_cur, t + dt) + rate_t)
+                state_cur = α * state_cur + (1 - α) * state_cn
 
                 # calculate mean squared error
-                err = 0.0
-                for j in range(state_data.size):
-                    diff: NumericArray = state_data.flat[j] - state_prev.flat[j]
-                    err += (np.conj(diff) * diff).real  # type: ignore
-                err /= state_data.size
+                diff = state_cur - state_prev
+                err = nx.linalg.norm(diff) / state_data.size
 
                 if err < maxerror2:
-                    # fix point iteration converged
+                    # fix point iteration converged; this breaks the control flow and
+                    # will thus not work for some backends, which then need to
+                    # implement their own specific implementation.
                     break
             else:
                 msg = "Crank-Nicolson step did not converge."
                 raise ConvergenceError(msg)
             nfev += n + 2
-            return state_data
+            return state_cur
 
         return crank_nicolson_step

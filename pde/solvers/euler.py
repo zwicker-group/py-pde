@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
     from ..backends.base import BackendBase
     from ..pdes.base import PDEBase
-    from ..tools.typing import InnerStepperType, NumericArray, TField
+    from ..tools.typing import InnerStepperType, TField, TNativeArray
 
 
 def _DUMMY_FUNCTION():
@@ -64,7 +64,7 @@ class EulerSolver(AdaptiveSolverBase):
 
     def _make_single_step_fixed_dt_stochastic(
         self, state: TField, dt: float
-    ) -> Callable[[NumericArray, float], NumericArray]:
+    ) -> Callable[[TNativeArray, float], TNativeArray]:
         """Make a Euler-Maruyama single-step update with fixed time step.
 
         Args:
@@ -106,7 +106,7 @@ class EulerSolver(AdaptiveSolverBase):
         # noise variance scales with inverse cell volumes
         inv_cell = 1 / state.grid.cell_volumes
 
-        def single_step(state_data: NumericArray, t: float) -> NumericArray:
+        def single_step(state_data: TNativeArray, t: float) -> TNativeArray:
             """Perform a single Euler-Maruyama step."""
             # support any backend following Python Array API
             nx = get_array_namespace(state_data)
@@ -147,7 +147,7 @@ class EulerSolver(AdaptiveSolverBase):
 
     def _make_single_step_fixed_dt(
         self, state: TField, dt: float
-    ) -> Callable[[NumericArray, float], NumericArray]:
+    ) -> Callable[[TNativeArray, float], TNativeArray]:
         """Make a simple Euler single-step update with fixed time step.
 
         Args:
@@ -168,7 +168,7 @@ class EulerSolver(AdaptiveSolverBase):
         # handle deterministic version of the pde
         rhs_pde = self.backend.make_pde_rhs(self.pde, state)
 
-        def single_step(state_data: NumericArray, t: float) -> NumericArray:
+        def single_step(state_data: TNativeArray, t: float) -> TNativeArray:
             """Perform a single Euler step."""
             state_data += dt * rhs_pde(state_data, t)
             return state_data
@@ -218,7 +218,7 @@ class EulerSolver(AdaptiveSolverBase):
         self.info["dt_statistics"] = OnlineStatistics()
 
         def adaptive_stepper(
-            state_data: NumericArray, t_start: float, t_end: float
+            state_data: TNativeArray, t_start: float, t_end: float
         ) -> float:
             """Adaptive stepping function that advances the state in time."""
             state_cur = state_data

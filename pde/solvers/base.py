@@ -230,7 +230,7 @@ class SolverBase:
 
     def _make_single_step_fixed_dt(
         self, state: TField, dt: float
-    ) -> Callable[[NumericArray, float], NumericArray]:
+    ) -> Callable[[TNativeArray, float], TNativeArray]:
         """Return a callable performing one fixed-size update step.
 
         Args:
