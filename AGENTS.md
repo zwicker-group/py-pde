@@ -29,7 +29,10 @@ When making changes, favor the existing module layout and keep new functionality
 
 - Write Python code compatible with the supported versions declared in `pyproject.toml` (currently Python >=3.12 and <3.16).
 - Prefer idiomatic, readable Python over clever one-liners.
-- Public methods and functions should have docstrings documenting arguments and behavior; the first line should summarize the purpose.
+- Public methods and functions should have docstrings documenting arguments and behavior
+  - The first line should summarize the purpose.
+  - We use Google style docstrings
+  - For classes, the purpose is documented in the class docstring, while arguments documented in the __init__ method
 - Maintain the project’s existing naming conventions and type usage patterns.
 - Keep backend-specific code inside the relevant `pde/backends/*` modules and avoid duplicating logic across backends unless necessary.
 - Follow the repository’s linting and formatting setup:

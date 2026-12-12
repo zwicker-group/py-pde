@@ -299,7 +299,7 @@ def test_plot_tracker_transformation_warning(rng):
     tracker = trackers.PlotTracker(interrupts=0.1, transformation=lambda state: None)
 
     with (
-        pytest.raises(RuntimeError),
+        pytest.raises(AttributeError),
         pytest.warns(UserWarning, match="did not return a field"),
     ):
         eq.solve(state, t_range=0.5, dt=0.005, tracker=tracker, backend="numpy")
