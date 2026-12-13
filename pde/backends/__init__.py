@@ -56,6 +56,12 @@ backend_registry.register_package(
     requires=["jax"],
 )
 backend_registry.register_package(
+    name="mlx",
+    package_path="pde.backends.mlx",
+    config=load_default_config(BACKENDS_FOLDER / "mlx" / "config.py"),
+    requires=["mlx"],
+)
+backend_registry.register_package(
     name="numba",
     package_path="pde.backends.numba",
     config=load_default_config(BACKENDS_FOLDER / "numba" / "config.py"),

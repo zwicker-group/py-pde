@@ -26,6 +26,7 @@ from numpy.typing import ArrayLike  # noqa: F401
 
 if TYPE_CHECKING:
     from jax import Array
+    from mlx.core import array
     from torch import Tensor
 
     from ..fields import DataFieldBase, FieldCollection
@@ -46,8 +47,8 @@ type FloatOrArray = float | np.ndarray[Any, np.dtype[np.floating]]
 # generic array types that work for various fields or arrays
 TField = TypeVar("TField", "FieldCollection", "DataFieldBase")
 # the following generic array type also supports torch.Tensor and jax.Array
-NativeArray = Union[NumericArray, "Tensor", "Array"]
-TNativeArray = TypeVar("TNativeArray", NumericArray, "Tensor", "Array")
+NativeArray = Union[NumericArray, "Tensor", "Array", "array"]
+TNativeArray = TypeVar("TNativeArray", NumericArray, "Tensor", "Array", "array")
 
 # generic array types that work for various fields or arrays
 TFunc = TypeVar("TFunc", bound=Callable)

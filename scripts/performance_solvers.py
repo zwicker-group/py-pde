@@ -261,7 +261,6 @@ class CahnHilliardEulerSolver(SolverBase):
             n0 = torch.zeros((), dtype=torch.int64, device=state_initial.device)
 
             def condition(n: torch.Tensor, state_cur: torch.Tensor) -> torch.Tensor:
-                del state_cur
                 return n < steps
 
             def body(
@@ -308,6 +307,80 @@ class CahnHilliardEulerSolver(SolverBase):
 
         return stepper
 
+    def _make_stepper_mlx(
+        self, state: TField, dt: float
+    ) -> Callable[[TField, float, float], float]:
+        """Create a fixed-step explicit Euler stepper using MLX.
+
+        This implementation uses MLX arrays internally and copies the final
+        result back to the NumPy array managed by the py-pde field.
+
+        Note:
+            MLX generally performs best with float32 on Apple Silicon. Thus,
+            this minimal implementation converts field data to float32 while
+            calculating the step, even if ``state.data`` is float64.
+        """
+        import mlx.core as mx
+
+        def laplace_2d(data: mx.array) -> mx.array:
+            """Calculate the 2D Laplacian with homogeneous Neumann boundaries.
+
+            Virtual ghost cells copy the closest interior values, corresponding
+            to zero normal derivative at all outer boundaries.
+            """
+            # Add one ghost layer in the first direction.
+            data_full = mx.concatenate((data[:1, :], data, data[-1:, :]), axis=0)
+
+            # Add one ghost layer in the second direction.
+            data_full = mx.concatenate(
+                (data_full[:, :1], data_full, data_full[:, -1:]), axis=1
+            )
+
+            return (
+                data_full[:-2, 1:-1]
+                + data_full[2:, 1:-1]
+                + data_full[1:-1, :-2]
+                + data_full[1:-1, 2:]
+                - 4.0 * data_full[1:-1, 1:-1]
+            )
+
+        @mx.compile
+        def single_euler_step(state_cur: mx.array, dt_step: mx.array) -> mx.array:
+            """Perform one explicit Euler step."""
+            laplace_c = laplace_2d(state_cur)
+            chemical_potential = state_cur**3 - state_cur - laplace_c
+            rhs = laplace_2d(chemical_potential)
+
+            return state_cur + dt_step * rhs
+
+        def stepper(state: TField, t_start: float, t_end: float) -> float:
+            """Advance the field from ``t_start`` toward ``t_end``."""
+            if state.data.ndim != 2:
+                msg = "Expected a two-dimensional scalar field"
+                raise ValueError(msg)
+
+            duration = float(t_end - t_start)
+            steps = max(1, round(duration / dt))
+
+            # This is the public NumPy -> MLX boundary. Avoid conversions inside
+            # the compiled function.
+            state_mlx = mx.array(
+                np.asarray(state.data, dtype=np.float32), dtype=mx.float32
+            )
+            dt_mlx = mx.array(dt, dtype=mx.float32)
+
+            state_mlx = mx.array(state.data, dtype=mx.float32)
+            for _ in range(steps):
+                state_mlx = single_euler_step(state_mlx, dt_mlx)
+
+            mx.eval(state_mlx)
+
+            state.data[...] = np.asarray(state_mlx)
+
+            return float(t_start + steps * dt)
+
+        return stepper
+
     def make_stepper(
         self, state: TField, dt: float
     ) -> Callable[[TField, float, float], float]:
@@ -329,6 +402,8 @@ class CahnHilliardEulerSolver(SolverBase):
             return self._make_stepper_jax(state, dt)
         if self.backend.implementation == "torch":
             return self._make_stepper_torch(state, dt)
+        if self.backend.implementation == "mlx":
+            return self._make_stepper_mlx(state, dt)
 
         msg = f"Backend {self.backend.implementation} not supported"
         raise NotImplementedError(msg)
