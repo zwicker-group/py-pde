@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import jax
 import jax.numpy as jnp
@@ -19,13 +19,20 @@ from ...solvers import (
     RungeKuttaSolver,
     ScipySolver,
 )
-from ...solvers.base import AdaptiveSolverBase, SolverBase, _make_dt_adjuster
+from ...solvers.base import (
+    AdaptiveSolverBase,
+    ConvergenceError,
+    SolverBase,
+    _make_dt_adjuster,
+)
 from ...tools.math import OnlineStatistics
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from ...pdes.base import SDEBase
     from ...tools.typing import StepperHook, TField
+    from .backend import JaxBackend
     from .typing import JaxInnerStepperType
 
 
@@ -33,6 +40,7 @@ TESTED_SOLVERS = [
     AdamsBashforthSolver,
     CrankNicolsonSolver,
     EulerSolver,
+    ImplicitSolver,
     RungeKuttaSolver,
     ScipySolver,
 ]
@@ -137,6 +145,76 @@ def _make_crank_nicolson_single_step(
     return crank_nicolson_step
 
 
+def _make_implicit_single_step(
+    solver: ImplicitSolver, state: TField
+) -> Callable[[Array, float], Array]:
+    """Compile the fixed-point loop and check convergence on the host."""
+    if solver.pde.use_noise_realization:
+        msg = "Implicit stepper cannot handle `make_noise_realization` interface"
+        raise NotImplementedError(msg)
+
+    dt = float(solver.info["dt"])
+    backend = cast("JaxBackend", solver.backend)
+    rhs_pde = backend.make_pde_rhs(solver.pde, state)
+    maxiter = int(solver.maxiter)
+    maxerror2 = float(solver.maxerror**2)
+    size = state.data.size
+    solver.info["function_evaluations"] = 0
+    solver.info["stochastic"] = solver.pde.is_sde
+
+    if solver.pde.is_sde and solver.pde.use_noise_variance:
+        stochastic_pde = cast("SDEBase", solver.pde)
+        noise_var = stochastic_pde.make_noise_variance(
+            state, backend=backend, ret_diff=False
+        )
+        gaussian_noise = backend.make_gaussian_noise(state, rng=stochastic_pde.rng)
+        inv_cell = 1 / state.grid.cell_volumes
+
+        def reference_state(state_t: Array, t: float) -> Array:
+            scale = jnp.sqrt(dt * noise_var(state_t, t) * inv_cell)
+            return state_t + (scale * gaussian_noise()).astype(state_t.dtype)
+
+    else:
+
+        def reference_state(state_t: Array, t: float) -> Array:
+            return state_t
+
+    @backend.compile_function
+    def iterate(state_t: Array, t: float) -> tuple[Array, Array, Array]:
+        reference = reference_state(state_t, t)
+        state_initial = reference + dt * rhs_pde(state_t, t)
+        initial_carry = (
+            jnp.asarray(0, dtype=jnp.int32),
+            state_initial,
+            jnp.asarray(jnp.inf, dtype=state_t.real.dtype),
+        )
+
+        def condition(carry: _TCarryType) -> Array:
+            n, _, error = carry
+            return (n < maxiter) & (error >= maxerror2)
+
+        def body(carry: _TCarryType) -> _TCarryType:
+            n, estimate, _ = carry
+            updated = reference + dt * rhs_pde(estimate, t + dt)
+            error = jnp.linalg.norm(updated - estimate) / size
+            return n + 1, updated, error
+
+        return jax.lax.while_loop(condition, body, initial_carry)
+
+    def single_step(state_t: Array, t: float) -> Array:
+        iterations, updated, error = iterate(state_t, t)
+        solver.info["function_evaluations"] += 1 + int(iterations)
+        if not bool(error < maxerror2):
+            if solver.pde.is_sde:
+                msg = "Semi-implicit Euler-Maruyama step did not converge."
+            else:
+                msg = "Implicit Euler step did not converge."
+            raise ConvergenceError(msg)
+        return updated
+
+    return single_step
+
+
 def _make_fixed_stepper(solver: SolverBase, state: TField) -> JaxInnerStepperType:
     """Return a backend-level stepping function for fixed time stepping.
 
@@ -156,13 +234,15 @@ def _make_fixed_stepper(solver: SolverBase, state: TField) -> JaxInnerStepperTyp
 
     # get compiled version of a single step
     if isinstance(solver, CrankNicolsonSolver):
-        single_step = _make_crank_nicolson_single_step(solver, state)
+        single_step = solver.backend.compile_function(
+            _make_crank_nicolson_single_step(solver, state)
+        )
     elif isinstance(solver, ImplicitSolver):
-        msg = "ImplicitSolver is not available for jax backend."
-        raise NotImplementedError(msg)
+        single_step = _make_implicit_single_step(solver, state)
     else:
-        single_step = solver._make_single_step_fixed_dt(state, dt)
-    single_step = solver.backend.compile_function(single_step)
+        single_step = solver.backend.compile_function(
+            solver._make_single_step_fixed_dt(state, dt)
+        )
     post_step_hook = _make_post_step_hook(solver, state)
 
     def fixed_stepper(

@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import torch
@@ -17,16 +17,18 @@ from ...solvers import (
     AdamsBashforthSolver,
     CrankNicolsonSolver,
     EulerSolver,
+    ImplicitSolver,
     MilsteinSolver,
     RungeKuttaSolver,
 )
-from ...solvers.base import AdaptiveSolverBase, SolverBase
+from ...solvers.base import AdaptiveSolverBase, ConvergenceError, SolverBase
 from ...tools.math import OnlineStatistics
 from .utils import TorchOperatorBase
 
 if TYPE_CHECKING:
     from numpy.typing import DTypeLike
 
+    from ...pdes.base import SDEBase
     from ...tools.typing import StepperHook, TField
     from .typing import TorchInnerStepperType, TorchRHSType
 
@@ -270,6 +272,77 @@ class TorchCrankNicolsonStepper(TorchStepper):
         _n, state_final, _error = torch.while_loop(condition, body, initial_carry)
 
         return state_final  # type: ignore
+
+
+class TorchImplicitEulerStepper(TorchStepper):
+    """Backward Euler stepper with an optional explicit stochastic increment."""
+
+    inv_cell: Tensor
+
+    def __init__(self, solver: ImplicitSolver, state: TField):
+        """Initialize the right-hand side and the fixed-point iteration."""
+        backend = solver.backend
+        assert isinstance(backend, TorchBackend)
+        super().__init__(dtype=backend.get_numpy_dtype(state.dtype))
+
+        self.solver = solver
+        self.rhs = backend.make_pde_rhs(solver.pde, state)
+        self.maxiter = int(solver.maxiter)
+        self.maxerror2 = float(solver.maxerror**2)
+        self.use_noise_variance = solver.pde.is_sde and solver.pde.use_noise_variance
+        if self.use_noise_variance:
+            stochastic_pde = cast("SDEBase", solver.pde)
+            self.noise_var = cast(
+                "TorchRHSType",
+                stochastic_pde.make_noise_variance(
+                    state, backend=backend, ret_diff=False
+                ),
+            )
+            self.gaussian_noise = backend.make_gaussian_noise(
+                state, rng=stochastic_pde.rng
+            )
+            self.register_array("inv_cell", 1 / state.grid.cell_volumes)
+
+        solver.info["function_evaluations"] = 0
+        solver.info["stochastic"] = solver.pde.is_sde
+
+    def single_step(self, state_data: Tensor, t: Tensor, dt: Tensor) -> Tensor:
+        """Solve one implicit step and reject an unconverged result."""
+        rate_t = self.rhs(state_data, t)
+        reference = state_data
+        if self.use_noise_variance:
+            scale = torch.sqrt(dt * self.noise_var(state_data, t) * self.inv_cell)
+            reference = state_data + (scale * self.gaussian_noise()).to(
+                state_data.dtype
+            )
+        estimate = (reference + dt * rate_t).contiguous()
+        size = state_data.numel()
+        n0 = torch.zeros((), dtype=torch.int64, device=state_data.device)
+        err0 = torch.full(
+            (), torch.inf, dtype=state_data.real.dtype, device=state_data.device
+        )
+
+        def condition(n: Tensor, estimate: Tensor, error: Tensor) -> Tensor:
+            return (n < self.maxiter) & (error >= self.maxerror2)
+
+        def body(
+            n: Tensor, estimate: Tensor, error: Tensor
+        ) -> tuple[Tensor, Tensor, Tensor]:
+            updated = (reference + dt * self.rhs(estimate, t + dt)).contiguous()
+            error = torch.linalg.vector_norm(updated - estimate) / size
+            return n + 1, updated, error
+
+        iterations, updated, error = torch.while_loop(
+            condition, body, (n0, estimate, err0)
+        )
+        self.solver.info["function_evaluations"] += 1 + int(iterations)
+        if not bool(error < self.maxerror2):
+            if self.solver.pde.is_sde:
+                msg = "Semi-implicit Euler-Maruyama step did not converge."
+            else:
+                msg = "Implicit Euler step did not converge."
+            raise ConvergenceError(msg)
+        return cast("Tensor", updated)
 
 
 class TorchAdamsBashforthStepper(TorchStepper):
@@ -517,6 +590,8 @@ def _make_fixed_stepper(solver: SolverBase, state: TField) -> TorchInnerStepperT
         stepper = TorchAdamsBashforthStepper(solver, state)
     elif isinstance(solver, CrankNicolsonSolver):
         stepper = TorchCrankNicolsonStepper(solver, state)
+    elif isinstance(solver, ImplicitSolver):
+        stepper = TorchImplicitEulerStepper(solver, state)
     elif isinstance(solver, EulerSolver):
         if solver.pde.is_sde:
             stepper = TorchEulerMaruyamaStepper(solver, state)
