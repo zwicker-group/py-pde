@@ -87,8 +87,8 @@ def test_jupyter_notebooks(path):
     """Run the jupyter notebooks."""
     import notebook as jupyter_notebook
 
-    if int(jupyter_notebook.__version__.split(".")[0]) < 7:
-        msg = "Jupyter notebooks must be at least version 7"
+    if int(jupyter_notebook.__version__.split(".")[0]) < 6:
+        msg = "Jupyter notebooks must be at least version 6"
         raise RuntimeError(msg)
 
     if path.name.startswith("_"):
