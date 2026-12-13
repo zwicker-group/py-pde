@@ -26,6 +26,7 @@ ALL_BACKENDS_NO_NUMBA = [
     "torch-cpu",
     "torch-mps",
     "torch-cuda",
+    "mlx",
 ]
 ALL_BACKENDS = ["numba", *ALL_BACKENDS_NO_NUMBA]
 

@@ -10,7 +10,15 @@ import pytest
 
 from pde import ScalarField, UnitGrid
 
-ALL_BACKENDS = ["numba", "jax-cpu", "jax-cuda", "torch-cpu", "torch-mps", "torch-cuda"]
+ALL_BACKENDS = [
+    "numba",
+    "jax-cpu",
+    "jax-cuda",
+    "torch-cpu",
+    "torch-mps",
+    "torch-cuda",
+    "mlx",
+]
 
 
 def _apply_ghost_cells(backend, field: ScalarField, bcs):

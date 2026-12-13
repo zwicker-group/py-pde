@@ -395,7 +395,7 @@ class BackendBase[TNativeArray]:
         msg = f"Valid data setter not defined for backend {self.name}"
         raise NotImplementedError(msg)
 
-    def make_ghost_cell_setter(self, bcs: BoundariesBase) -> GhostCellSetter:
+    def make_ghost_cell_setter(self, bcs: BoundariesBase) -> GhostCellSetter:  # type: ignore
         """Return function that sets the ghost cells on a full array.
 
         Args:
@@ -411,7 +411,7 @@ class BackendBase[TNativeArray]:
         msg = f"Ghost cell setter not defined for backend {self.name}"
         raise NotImplementedError(msg)
 
-    def make_full_data_setter(self, bcs: BoundariesBase) -> DataSetter:
+    def make_full_data_setter(self, bcs: BoundariesBase) -> DataSetter:  # type: ignore
         """Create a function to set the valid part of a full data array.
 
         Args:

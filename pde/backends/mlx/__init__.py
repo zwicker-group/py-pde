@@ -15,6 +15,6 @@ from .backend import MLXBackend
 backend_registry.register_class("mlx", MLXBackend)
 
 # register all the standard operators
-# from . import operators
+from . import operators
 
-# del operators
+del operators

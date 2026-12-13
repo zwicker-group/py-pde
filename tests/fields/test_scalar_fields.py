@@ -16,7 +16,15 @@ from pde.tools import mpi
 from pde.tools.misc import module_available
 from pde.tools.typing import TimeArgs
 
-ALL_BACKENDS = ["numba", "jax-cpu", "jax-cuda", "torch-cpu", "torch-mps", "torch-cuda"]
+ALL_BACKENDS = [
+    "numba",
+    "jax-cpu",
+    "jax-cuda",
+    "torch-cpu",
+    "torch-mps",
+    "torch-cuda",
+    "mlx",
+]
 
 
 def test_interpolation_singular():

@@ -10,7 +10,15 @@ from pde.fields.base import FieldBase
 from pde.grids import CylindricalSymGrid, PolarSymGrid, SphericalSymGrid
 from pde.tools.misc import module_available
 
-ALL_BACKENDS = ["numba", "jax-cpu", "jax-cuda", "torch-cpu", "torch-mps", "torch-cuda"]
+ALL_BACKENDS = [
+    "numba",
+    "jax-cpu",
+    "jax-cuda",
+    "torch-cpu",
+    "torch-mps",
+    "torch-cuda",
+    "mlx",
+]
 
 
 def test_vectors_basic():

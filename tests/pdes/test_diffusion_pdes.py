@@ -24,6 +24,7 @@ ALL_BACKENDS = [
     "torch-cpu",
     "torch-mps",
     "torch-cuda",
+    "mlx",
 ]
 
 
@@ -102,8 +103,8 @@ def test_diffusion_sde(backend, rng):
     sol = eq.solve(field, t_range=t_range, dt=1e-4, backend=backend, tracker=None)
     var_expected = var_local * t_range / grid.typical_discretization
     dist = stats.norm(scale=np.sqrt(var_expected)).cdf
-    if backend.implementation == "torch":
-        # torch seems to have weak RNG, so random numbers are not very independent
+    if backend.implementation in {"torch", "mlx"}:
+        # seem to have weak RNG, so random numbers are not very independent
         assert stats.kstest(np.ravel(sol.data), dist).pvalue > 1e-4
     else:
         assert stats.kstest(np.ravel(sol.data), dist).pvalue > 0.1

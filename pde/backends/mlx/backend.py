@@ -2,18 +2,23 @@
 
 The backend is intended for Apple Silicon. Like JAX, MLX code should be
 functional: operators take MLX arrays and return newly allocated MLX arrays.
+
+.. codeauthor:: David Zwicker <david.zwicker@ds.mpg.de>
 """
 
 from __future__ import annotations
 
 import numbers
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any, NamedTuple, Self
 
 import mlx.core as mx
 import numpy as np
 
-from ...tools.cache import cached_method
+from ...fields import VectorField
+from ...grids.boundaries.axes import BoundariesList, BoundariesSetter
+from ...tools.cache import cached_method, cached_property
 from ..base import BackendBase
+from .utils import supports_dtype
 
 if TYPE_CHECKING:
     import types
@@ -21,12 +26,14 @@ if TYPE_CHECKING:
 
     from numpy.typing import DTypeLike
 
+    from ...fields import DataFieldBase
     from ...grids import GridBase
     from ...grids.boundaries.axes import BoundariesBase
+    from ...grids.boundaries.local import BCBase
     from ...pdes import PDEBase
     from ...solvers import SolverBase
     from ...tools.config import ConfigLike
-    from ...tools.expressions import ExpressionBase
+    from ...tools.expressions import ExpressionBase, TensorExpression
     from ...tools.typing import (
         NumberOrArray,
         NumericArray,
@@ -36,6 +43,7 @@ if TYPE_CHECKING:
         TField,
         TFunc,
     )
+    from .typing import MLXDataSetter, MLXGhostCellSetter
 
 
 class MLXBackend(BackendBase[mx.array]):
@@ -108,14 +116,8 @@ class MLXBackend(BackendBase[mx.array]):
         """
         return mx
 
-    @staticmethod
-    def get_mlx_dtype(dtype: DTypeLike) -> mx.Dtype:
-        """Map a NumPy dtype to a corresponding MLX dtype.
-
-        This mapping is intentionally conservative. MLX is generally most
-        efficient using float32 or complex64 on Apple Silicon.
-        """
-        dtype = np.dtype(dtype)
+    @cached_property()
+    def _dtype_map(self) -> dict[DTypeLike, mx.Dtype]:
 
         dtype_map: dict[DTypeLike, mx.Dtype] = {
             np.dtype(bool): mx.bool_,
@@ -129,13 +131,30 @@ class MLXBackend(BackendBase[mx.array]):
             np.dtype(np.uint64): mx.uint64,
             np.dtype(np.float16): mx.float16,
             np.dtype(np.float32): mx.float32,
-            np.dtype(np.float64): getattr(mx, "float64", mx.float32),
             np.dtype(np.complex64): mx.complex64,
-            np.dtype(np.complex128): getattr(mx, "complex128", mx.complex64),
         }
 
+        # treat dtypes that might require downcasting
+        if supports_dtype("float64"):
+            dtype_map[np.dtype(np.float64)] = mx.float64
+        elif self._config_parameter("dtype_downcasting"):
+            dtype_map[np.dtype(np.float64)] = mx.float32
+        if supports_dtype("complex128"):
+            dtype_map[np.dtype(np.complex128)] = mx.complex128  # type: ignore
+        elif self._config_parameter("dtype_downcasting"):
+            dtype_map[np.dtype(np.complex128)] = mx.complex64
+        return dtype_map
+
+    def get_mlx_dtype(self, dtype: DTypeLike) -> mx.Dtype:
+        """Map a NumPy dtype to a corresponding MLX dtype.
+
+        This mapping is intentionally conservative. MLX is generally most
+        efficient using float32 or complex64 on Apple Silicon.
+        """
+        dtype = np.dtype(dtype)
+
         try:
-            return dtype_map[dtype]
+            return self._dtype_map[dtype]
         except KeyError as err:
             msg = f"Unsupported MLX dtype {dtype}"
             raise TypeError(msg) from err
@@ -146,7 +165,7 @@ class MLXBackend(BackendBase[mx.array]):
             return value
 
         if isinstance(value, numbers.Number):
-            return mx.array(value)  # type: ignore
+            value = np.asarray(value)
 
         if isinstance(value, np.ndarray):
             dtype = self.get_mlx_dtype(value.dtype)
@@ -192,6 +211,240 @@ class MLXBackend(BackendBase[mx.array]):
         result = func(*values_native, **kwargs)
         out[...] = self.native_to_numpy(result)
 
+    @staticmethod
+    def _slice_update(
+        data: mx.array,
+        value: mx.array,
+        *,
+        starts: tuple[int, ...],
+        inserted_axes: tuple[int, ...] = (),
+    ) -> mx.array:
+        """Functionally replace a contiguous slice of an MLX array.
+
+        Args:
+            data:
+                Original full array.
+            value:
+                Replacement data. It may have fewer dimensions than `data`
+                if indices select scalar positions along some dimensions.
+            starts:
+                Start index of the replacement along every axis of `data`.
+            inserted_axes:
+                Axes that were indexed by an integer in the original
+                expression. Singleton dimensions are inserted in `value`
+                along these axes before calling :func:`mlx.core.slice_update`.
+
+        Returns:
+            The updated array. The input ``data`` is not modified.
+        """
+        for axis in sorted(inserted_axes):
+            value = mx.expand_dims(value, axis=axis)
+
+        return mx.slice_update(
+            data, value, start_indices=mx.array(starts), axes=list(range(data.ndim))
+        )
+
+    def _make_local_ghost_cell_setter(self, bc: BCBase) -> MLXGhostCellSetter:
+        """Create a functional setter for one local ghost-cell boundary.
+
+        The returned function takes a full data array, including ghost cells,
+        and returns a new full array with the ghost cells for one boundary
+        condition replaced.
+
+        Args:
+            bc:
+                Boundary condition defining one side of one spatial axis.
+
+        Returns:
+            A function with signature ``(data_full, args=None) -> data_full``.
+        """
+        from ._boundaries import make_virtual_point_evaluator
+
+        normal = bc.normal
+        axis = bc.axis
+        rank = bc.rank
+        num_axes = bc.grid.num_axes
+
+        # Index of the virtual point in the full data array.
+        vp_idx = bc.grid.shape[axis] + 1 if bc.upper else 0
+
+        # Index of the adjacent valid point, excluding ghost cells.
+        np_idx = bc._get_value_cell_index(with_ghost_cells=False)
+
+        # Functional evaluator returning the value of the ghost-cell slice.
+        vp_value = make_virtual_point_evaluator(bc, backend=self)
+
+        data_full_shape = (bc.grid.dim,) * rank + bc.grid._shape_full
+
+        if normal:
+            value_shape = (bc.grid.dim,) * max(rank - 1, 0) + tuple(
+                bc.grid.shape[i] for i in range(num_axes) if i != axis
+            )
+        else:
+            value_shape = (bc.grid.dim,) * rank + tuple(
+                bc.grid.shape[i] for i in range(num_axes) if i != axis
+            )
+
+        def ghost_cell_setter(
+            data_full: mx.array, args: NamedTuple | None = None
+        ) -> mx.array:
+            """Set ghost cells for one local boundary condition."""
+            assert data_full.shape == data_full_shape
+
+            # Extract valid data from full data. The virtual-point evaluator
+            # expects coordinates without ghost cells.
+            valid_slices = (Ellipsis,) + (slice(1, -1),) * num_axes
+            data_valid = data_full[valid_slices]
+
+            # Construct the index passed to the virtual-point evaluator.
+            index = [slice(None)] * num_axes
+            index[axis] = np_idx
+
+            value = vp_value(data_valid, tuple(index), args=args)
+            assert value.shape == value_shape
+
+            ndim = data_full.ndim
+            spatial_start = ndim - num_axes
+            spatial_axis = spatial_start + axis
+
+            # Begin with the first valid point in each spatial direction.
+            starts = [0] * ndim
+            for ax in range(spatial_start, ndim):
+                starts[ax] = 1
+
+            # The selected ghost-cell spatial coordinate.
+            starts[spatial_axis] = vp_idx
+
+            if normal:
+                # The normal component is the component axis immediately
+                # before the spatial axes.
+                component_axis = spatial_start - 1
+                starts[component_axis] = axis
+
+                return self._slice_update(
+                    data_full,
+                    value,
+                    starts=tuple(starts),
+                    inserted_axes=(component_axis, spatial_axis),
+                )
+
+            return self._slice_update(
+                data_full, value, starts=tuple(starts), inserted_axes=(spatial_axis,)
+            )
+
+        return ghost_cell_setter
+
+    def make_valid_data_setter(self, grid: GridBase, rank: int) -> MLXDataSetter:  # type: ignore
+        """Create a functional setter inserting valid data into full data.
+
+        The returned function allocates a new full array, inserts valid data
+        into its interior, and leaves ghost cells initialized to zero. Ghost
+        cells are subsequently set by :meth:`make_ghost_cell_setter`.
+
+        Args:
+            grid:
+                Grid defining the data shape.
+            rank:
+                Tensor rank of the represented data field.
+
+        Returns:
+            A function converting valid data into full data with ghost cells.
+        """
+        num_axes = grid.num_axes
+        shape_in_valid = (grid.dim,) * rank + grid.shape
+        shape_in_full = (grid.dim,) * rank + grid._shape_full
+        starts = mx.array((0,) * rank + (1,) * num_axes)
+
+        @self.compile_function
+        def set_valid(data_valid: mx.array, args: NamedTuple | None = None) -> mx.array:
+            """Insert valid data into a newly allocated full array."""
+            assert data_valid.shape == shape_in_valid
+
+            # Use zeros rather than empty values. This ensures deterministic
+            # corner ghost cells until boundary conditions overwrite them.
+            data_full = mx.zeros(shape_in_full, dtype=data_valid.dtype)
+
+            return mx.slice_update(
+                data_full,
+                data_valid,
+                start_indices=starts,
+                axes=list(range(data_full.ndim)),
+            )
+
+        return set_valid
+
+    def make_ghost_cell_setter(self, bcs: BoundariesBase) -> MLXGhostCellSetter:  # type: ignore
+        """Create a functional setter for all ghost cells.
+
+        Args:
+            bcs:
+                Boundary conditions defined on all grid axes.
+
+        Returns:
+            A function taking full data and returning full data with all
+            boundary ghost cells updated.
+        """
+        if isinstance(bcs, BoundariesList):
+            grid = bcs.grid
+            shape_in_full = (grid.dim,) * bcs.rank + grid._shape_full
+
+            ghost_cell_setters = [
+                self._make_local_ghost_cell_setter(bc_local)
+                for bc_axis in bcs
+                for bc_local in bc_axis
+            ]
+
+            def set_ghost_cells(
+                data_full: mx.array,
+                args: NamedTuple | None = None,
+            ) -> mx.array:
+                """Set all ghost cells according to the boundary conditions."""
+                assert data_full.shape == shape_in_full
+
+                result = data_full
+                for setter in ghost_cell_setters:
+                    result = setter(result, args=args)
+
+                return result
+
+            return set_ghost_cells
+
+        if isinstance(bcs, BoundariesSetter):
+            # Custom boundary setters must themselves be MLX-compatible and
+            # functional: `(data_full, args=None) -> new_data_full`.
+            return self.compile_function(bcs._setter)  # type: ignore
+
+        msg = f"Cannot create MLX ghost-cell setter for {type(bcs).__name__}"
+        raise NotImplementedError(msg)
+
+    def make_full_data_setter(self, bcs: BoundariesBase) -> MLXDataSetter:  # type: ignore
+        """Create a functional valid-data and boundary-condition setter.
+
+        Args:
+            bcs:
+                Boundary conditions used to set all ghost cells.
+
+        Returns:
+            A function taking valid data and returning full data with valid
+            cells and ghost cells initialized according to ``bcs``.
+        """
+        set_valid = self.make_valid_data_setter(
+            bcs.grid,
+            bcs.rank,
+        )
+        set_bcs = self.make_ghost_cell_setter(bcs)
+
+        @self.compile_function
+        def set_valid_and_bcs(
+            data_valid: mx.array,
+            args: NamedTuple | None = None,
+        ) -> mx.array:
+            """Create full data and apply all boundary conditions."""
+            data_full = set_valid(data_valid)
+            return set_bcs(data_full, args=args)
+
+        return set_valid_and_bcs
+
     def make_operator_no_bc(
         self,
         grid: GridBase,
@@ -200,25 +453,59 @@ class MLXBackend(BackendBase[mx.array]):
         dtype: DTypeLike | None = None,
         **kwargs,
     ) -> OperatorType:
-        """Return a functional MLX operator without boundary handling.
+        """Return a compiled MLX operator without boundary-condition handling.
 
-        The operator expects full data, including correctly initialized ghost
-        cells. This is mainly useful for specialized callers.
+        The returned operator expects *full* data including ghost cells. It
+        returns an array containing only the valid data points. The caller is
+        responsible for ensuring that ghost cells have been initialized
+        correctly.
+
+        Args:
+            grid:
+                Grid for which the operator is constructed.
+            operator:
+                Name or metadata of the requested operator.
+            dtype:
+                Requested data type. The current MLX operator factories infer
+                the actual dtype from their array input, so this argument is
+                checked for compatibility but otherwise not used directly.
+            **kwargs:
+                Additional arguments forwarded to the operator factory.
+
+        Returns:
+            A function with signature::
+
+                operator(arr, out=None, args=None) -> mlx.core.array
+
+            ``out`` is unsupported because MLX arrays are immutable.
+
+        Notes:
+            The raw operator must have the functional signature
+
+            ``operator_raw(arr_full[, args]) -> result``.
         """
+
         operator_info = self.get_operator_info(grid, operator)
+
+        # Validate the dtype early. MLX operators infer the dtype from `arr`,
+        # but doing this here provides a clear error for unsupported dtypes.
+        if dtype is not None:
+            self.get_mlx_dtype(dtype)
+
         operator_raw = operator_info.factory(grid, **kwargs)
 
         @self.compile_function
         def apply_op_mlx(
-            arr: mx.array, out: mx.array | None = None, args: Any = None
+            arr: mx.array,
+            out: mx.array | None = None,
+            args: NamedTuple | None = None,
         ) -> mx.array:
+            """Apply an operator to full data without setting ghost cells."""
             if out is not None:
-                msg = "MLX arrays are immutable; `out` is unsupported"
+                msg = "`mlx` arrays are immutable and cannot use `out`"
                 raise RuntimeError(msg)
-
             if args is None:
                 return operator_raw(arr)  # type: ignore
-
             return operator_raw(arr, args=args)  # type: ignore
 
         return apply_op_mlx
@@ -233,21 +520,330 @@ class MLXBackend(BackendBase[mx.array]):
         dtype: DTypeLike | None = None,
         **kwargs,
     ) -> OperatorType:
-        """Return an MLX operator with boundary conditions.
+        """Return a compiled MLX operator with boundary conditions.
 
-        Generic ghost-cell handling is intentionally not implemented in this
-        minimal backend. A future full implementation should use functional
-        ghost-cell construction, e.g. concatenation, padding, or MLX
-        slice-update operations.
+        The returned function receives valid data without ghost cells,
+        constructs a full MLX array, applies the specified boundary conditions
+        functionally, and finally applies the requested raw operator.
 
-        For now, custom MLX solvers should implement their own boundary logic.
+        Args:
+            grid:
+                Grid for which the operator is constructed.
+            operator:
+                Name or metadata of the requested operator.
+            bcs:
+                Boundary conditions applied before evaluating the operator.
+            dtype:
+                Requested data type. The actual type is inferred from the MLX
+                input array; this argument is checked for compatibility.
+            **kwargs:
+                Additional arguments forwarded to the operator factory.
+
+        Returns:
+            A function with signature::
+
+                operator(arr, out=None, args=None) -> mlx.core.array
+
+            ``arr`` contains valid data only. ``args`` can provide dynamic
+            boundary-condition parameters, for example a time ``t``.
+            ``out`` is unsupported because MLX arrays are immutable.
+
+        Notes:
+            The raw operator must have the functional signature
+
+            ``operator_raw(arr_full[, args]) -> result``.
         """
-        msg = (
-            "Generic boundary-condition handling is not implemented for the minimal "
-            "MLX backend. Use an MLX-native custom solver or implement functional "
-            "ghost-cell handling first."
+
+        operator_info = self.get_operator_info(grid, operator)
+
+        if dtype is not None:
+            self.get_mlx_dtype(dtype)
+
+        operator_raw = operator_info.factory(grid, **kwargs)
+        set_valid_and_bcs = self.make_full_data_setter(bcs=bcs)
+
+        @self.compile_function
+        def apply_op_mlx(
+            arr: mx.array,
+            out: mx.array | None = None,
+            args: NamedTuple | None = None,
+        ) -> mx.array:
+            """Set boundary conditions functionally and apply the operator."""
+            if out is not None:
+                msg = "`mlx` arrays are immutable and cannot use `out`"
+                raise RuntimeError(msg)
+
+            arr_full = set_valid_and_bcs(arr)  # , args=args
+            return operator_raw(arr_full)  # type: ignore
+
+        return apply_op_mlx
+
+    def make_inner_prod_operator(
+        self,
+        field: DataFieldBase,
+        *,
+        conjugate: bool = True,
+    ) -> Callable[[mx.array, mx.array, mx.array | None], mx.array]:
+        """Return an MLX operator calculating the inner product of fields.
+
+        This supports products between vectors as well as between vectors and
+        rank-two tensors.
+
+        Args:
+            field:
+                Field for which the inner product is defined.
+            conjugate:
+                Whether to apply complex conjugation to the second operand.
+
+        Returns:
+            A function taking two MLX arrays. The optional ``out`` argument is
+            unsupported because MLX arrays are immutable.
+        """
+        num_axes = field.grid.num_axes
+
+        def dot(
+            a: mx.array,
+            b: mx.array,
+            out: mx.array | None = None,
+        ) -> mx.array:
+            """Calculate the MLX inner product."""
+            rank_a = a.ndim - num_axes
+            rank_b = b.ndim - num_axes
+
+            if rank_a < 1 or rank_b < 1:
+                msg = "Fields in dot product must have rank >= 1"
+                raise TypeError(msg)
+
+            if a.shape[rank_a:] != b.shape[rank_b:]:
+                msg = "Shapes of fields are not compatible for dot product"
+                raise ValueError(msg)
+
+            if out is not None:
+                msg = "MLX implementation of inner product does not allow `out`"
+                raise TypeError(msg)
+
+            if conjugate:
+                b = mx.conjugate(b)
+
+            if rank_a == 1 and rank_b == 1:
+                # Vector · vector -> scalar field
+                return mx.einsum("i...,i...->...", a, b)
+
+            if rank_a == 2 and rank_b == 1:
+                # Tensor · vector -> vector field
+                return mx.einsum("ij...,j...->i...", a, b)
+
+            if rank_a == 1 and rank_b == 2:
+                # Vector · tensor -> vector field
+                return mx.einsum("i...,ij...->j...", a, b)
+
+            if rank_a == 2 and rank_b == 2:
+                # Tensor · tensor -> tensor field
+                return mx.einsum("ij...,jk...->ik...", a, b)
+
+            msg = f"Unsupported shapes ({a.shape}, {b.shape})"
+            raise TypeError(msg)
+
+        return dot
+
+    def make_outer_prod_operator(
+        self,
+        field: DataFieldBase,
+    ) -> Callable[[mx.array, mx.array, mx.array | None], mx.array]:
+        """Return an MLX operator calculating the outer product of two fields.
+
+        Args:
+            field:
+                Field for which the outer product is defined.
+
+        Returns:
+            A function taking two vector-field arrays. The optional ``out``
+            argument is unsupported because MLX arrays are immutable.
+        """
+        if not isinstance(field, VectorField):
+            msg = "Can only define outer product between vector fields"
+            raise TypeError(msg)
+
+        def outer(
+            a: mx.array,
+            b: mx.array,
+            out: mx.array | None = None,
+        ) -> mx.array:
+            """Calculate the outer product using MLX."""
+            if out is not None:
+                msg = "MLX implementation of outer product does not allow `out`"
+                raise TypeError(msg)
+
+            return mx.einsum("i...,j...->ij...", a, b)
+
+        return outer
+
+    def make_expression_function(
+        self,
+        expression: ExpressionBase,
+        *,
+        single_arg: bool = False,
+        user_funcs: dict[str, Callable] | None = None,
+    ) -> Callable[..., NumberOrArray]:
+        """Return a function evaluating a symbolic expression with MLX.
+
+        This implementation supports common elementwise mathematical functions.
+        Additional user functions need to accept and return MLX arrays.
+
+        Args:
+            expression:
+                Symbolic expression to convert.
+            single_arg:
+                Whether variables are passed as one tuple/array argument.
+            user_funcs:
+                Additional functions usable by the symbolic expression.
+
+        Returns:
+            A compiled MLX-compatible expression function.
+        """
+        import sympy
+
+        # Collect user functions, with explicitly supplied functions taking
+        # precedence over functions stored on the expression.
+        user_functions = expression.user_funcs.copy()
+        if user_funcs is not None:
+            user_functions.update(user_funcs)
+
+        user_functions = {
+            name: self.compile_function(func) for name, func in user_functions.items()
+        }
+
+        # SymPy function names mapped to MLX implementations.
+        #
+        # Basic arithmetic is emitted as Python operators and dispatches
+        # naturally to MLX arrays.
+        mlx_functions = {
+            "sin": mx.sin,
+            "cos": mx.cos,
+            "tan": mx.tan,
+            "arcsin": mx.arcsin,
+            "arccos": mx.arccos,
+            "arctan": mx.arctan,
+            "sinh": mx.sinh,
+            "cosh": mx.cosh,
+            "tanh": mx.tanh,
+            "exp": mx.exp,
+            "log": mx.log,
+            "sqrt": mx.sqrt,
+            "Abs": mx.abs,
+            "sign": mx.sign,
+            "conjugate": mx.conjugate,
+            "re": mx.real,
+            "im": mx.imag,
+        }
+
+        variables = (expression.vars,) if single_arg else tuple(expression.vars)
+        constants = tuple(expression.consts)
+
+        self._logger.info(
+            "Parse SymPy expression `%s` for MLX",
+            expression._sympy_expr,
         )
-        raise NotImplementedError(msg)
+
+        # The supplied dictionaries ensure SymPy emits calls such as
+        # `sin(x)` that resolve to the MLX functions above.
+        func = sympy.lambdify(
+            variables + constants,
+            expression._sympy_expr,
+            modules=[user_functions, mlx_functions],
+        )
+
+        if constants:
+            const_values = tuple(
+                self.numpy_to_native(expression.consts[name]) for name in constants
+            )
+
+            compiled_func = self.compile_function(func)
+
+            def result(*args):
+                return compiled_func(*args, *const_values)
+
+        else:
+            result = func
+
+        return self.compile_function(result)
+
+    def _make_expression_array(
+        self,
+        expression: TensorExpression,
+        *,
+        single_arg: bool = True,
+    ) -> Callable[
+        [mx.array | tuple[mx.array, ...]],
+        mx.array,
+    ]:
+        """Create a compiled MLX function evaluating a tensor expression.
+
+        Args:
+            expression:
+                Tensor-valued symbolic expression.
+            single_arg:
+                Whether all variables are supplied in one argument or as
+                separate positional arguments.
+
+        Returns:
+            A function evaluating the tensor expression using MLX arrays.
+
+        Notes:
+            Unlike the JAX implementation, this version does not allocate an
+            array and fill it using indexed updates. Instead, it constructs the
+            output functionally with :func:`mlx.core.stack`.
+        """
+        import sympy
+
+        if not isinstance(expression._sympy_expr, sympy.Array):
+            msg = "Expression must be an array"
+            raise TypeError(msg)
+
+        shape = expression._sympy_expr.shape
+        rank = len(shape)
+
+        if rank > 2:
+            msg = "MLX tensor expression arrays are only implemented for rank <= 2"
+            raise NotImplementedError(msg)
+
+        # Build scalar expression functions for every tensor component.
+        funcs = np.empty(shape, dtype=object)
+        for index in np.ndindex(*shape):
+            funcs[index] = self.make_expression_function(
+                expression[index],
+                single_arg=True,
+            )
+        funcs = funcs.tolist()
+
+        def expression_array(
+            args: mx.array | tuple[mx.array, ...] = (),
+        ) -> mx.array:
+            """Evaluate all tensor-expression components."""
+            if rank == 0:
+                # A rank-zero SymPy Array has one scalar expression.
+                return funcs(args)
+
+            if rank == 1:
+                values = [funcs[i](args) for i in range(shape[0])]
+                return mx.stack(values, axis=0)
+
+            # rank == 2
+            rows = []
+            for i in range(shape[0]):
+                row = [funcs[i][j](args) for j in range(shape[1])]
+                rows.append(mx.stack(row, axis=0))
+
+            return mx.stack(rows, axis=0)
+
+        if single_arg:
+            result = expression_array
+        else:
+
+            def result(*args: mx.array) -> mx.array:
+                return expression_array(args)
+
+        return self.compile_function(result)
 
     def make_pde_rhs(
         self, eq: PDEBase, state: TField
@@ -269,78 +865,94 @@ class MLXBackend(BackendBase[mx.array]):
         rhs_native = make_rhs(state, backend=self)
         return self.compile_function(rhs_native)
 
-    def make_stepper(self, solver: SolverBase, state: TField) -> StepperType:
-        """Create an MLX stepper for a solver.
-
-        A generic MLX solver collection is not implemented yet. Solvers wishing
-        to support MLX should provide a backend-specific method, for example
-        ``_make_stepper_mlx(state, dt)``.
-        """
-        msg = (
-            "Generic MLX stepping is not implemented. Use a solver with a dedicated "
-            "`_make_stepper_mlx` implementation."
-        )
-        raise NotImplementedError(msg)
-
-    def make_expression_function(
+    def make_gaussian_noise(
         self,
-        expression: ExpressionBase,
+        field: TField,
         *,
-        single_arg: bool = False,
-        user_funcs: dict[str, Callable] | None = None,
-    ) -> Callable[..., NumberOrArray]:
-        """Create a basic SymPy-generated MLX expression function.
+        rng: np.random.Generator,
+    ) -> Callable[[], mx.array]:
+        """Create a function generating Gaussian white noise using MLX.
 
-        Only common elementary functions are mapped here. More complete
-        expression support should use a dedicated MLX SymPy printer.
+        Args:
+            field:
+                Example field determining the shape and dtype of the generated
+                noise.
+            rng:
+                NumPy random generator used to initialize the MLX random key.
+
+        Returns:
+            A callable returning a new MLX array containing Gaussian noise on each
+            invocation.
         """
-        import sympy
+        import mlx.core as mx
 
-        user_functions = expression.user_funcs.copy()
-        if user_funcs is not None:
-            user_functions.update(user_funcs)
+        data_shape = field.data.shape
+        dtype = self.get_mlx_dtype(field.dtype)
 
-        user_functions = {
-            name: self.compile_function(func) for name, func in user_functions.items()
-        }
+        # Draw the initial seed using the py-pde/NumPy RNG. This gives a
+        # reproducible relation between the external RNG and the MLX generator.
+        seed = int(rng.integers(0, np.iinfo(np.uint32).max, endpoint=True))
+        key = mx.random.key(seed)
 
-        mlx_functions = {
-            "sin": mx.sin,
-            "cos": mx.cos,
-            "tan": mx.tan,
-            "sinh": mx.sinh,
-            "cosh": mx.cosh,
-            "tanh": mx.tanh,
-            "exp": mx.exp,
-            "log": mx.log,
-            "sqrt": mx.sqrt,
-            "Abs": mx.abs,
-            "sign": mx.sign,
-            "conjugate": mx.conjugate,
-            "re": mx.real,
-            "im": mx.imag,
-        }
-
-        variables = (expression.vars,) if single_arg else tuple(expression.vars)
-        constants = tuple(expression.consts)
-
-        func = sympy.lambdify(
-            variables + constants,
-            expression._sympy_expr,
-            modules=[user_functions, mlx_functions],
-        )
-
-        if constants:
-            constant_values = tuple(
-                self.numpy_to_native(expression.consts[name]) for name in constants
+        @self.compile_function
+        def gaussian_noise_impl(key: mx.array) -> mx.array:
+            """Generate one Gaussian-noise realization from an MLX random key."""
+            return mx.random.normal(
+                shape=data_shape,
+                dtype=dtype,
+                key=key,
             )
 
-            compiled_func = self.compile_function(func)
+        def gaussian_noise() -> mx.array:
+            """Return a new Gaussian-noise realization."""
+            nonlocal key
 
-            def result(*args):
-                return compiled_func(*args, *constant_values)
+            # Keep one key for future calls and use a separate subkey for this
+            # realization.
+            key, noise_key = mx.random.split(key)
 
-        else:
-            result = func
+            result = gaussian_noise_impl(noise_key)
 
-        return self.compile_function(result)
+            # This is optional for ordinary MLX use, since evaluation is lazy.
+            # It can be useful if the caller immediately transfers the result to
+            # NumPy or needs to synchronize computation.
+            #
+            # mx.eval(result)
+
+            return result
+
+        return gaussian_noise
+
+    def make_stepper(self, solver: SolverBase, state: TField) -> StepperType:
+        """Create a field-based stepping function for a given solver.
+
+        Args:
+            solver (:class:`~pde.solvers.base.SolverBase`):
+                The solver instance, which determines how the stepper is constructed
+            state (:class:`~pde.fields.base.FieldBase`):
+                An example for the state from which the grid and other information can
+                be extracted
+
+        Returns:
+            Function that can be called to advance the `state` from time `t_start` to
+            time `t_end`. The function call signature is `(state: numpy.ndarray,
+            t_start: float, t_end: float)`
+        """
+        from ._solvers import make_inner_stepper
+
+        assert solver.backend == self
+
+        # create the backend-level stepping function
+        inner_stepper = make_inner_stepper(solver, state)
+
+        def stepper(state: TField, t_start: float, t_end: float) -> float:
+            """Advance `state` by executing the backend-level stepping function."""
+            # push state data to native backend
+            state_tensor: mx.array = solver.backend.numpy_to_native(state.data)
+            # execute the backend-level stepping function
+            state_tensor, t_last = inner_stepper(state_tensor, t_start, t_end)
+            # retrieve data from native backend
+            state.data[:] = solver.backend.native_to_numpy(state_tensor)
+            return t_last
+
+        return stepper  # type: ignore

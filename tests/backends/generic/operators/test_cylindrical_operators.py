@@ -14,7 +14,15 @@ from pde import (
     VectorField,
 )
 
-ALL_BACKENDS = ["numba", "jax-cpu", "jax-cuda", "torch-cpu", "torch-mps", "torch-cuda"]
+ALL_BACKENDS = [
+    "numba",
+    "jax-cpu",
+    "jax-cuda",
+    "torch-cpu",
+    "torch-mps",
+    "torch-cuda",
+    "mlx",
+]
 
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
