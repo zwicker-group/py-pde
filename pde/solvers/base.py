@@ -145,6 +145,12 @@ class SolverBase:
     @property
     def backend_name(self) -> str:
         """str: The name of the backend used for this solver."""
+        # this property is deprecated since 2026-12-12
+        warnings.warn(
+            "`backend_name` is deprecated. Use `backend.name` instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         if isinstance(self._backend, str):
             return self._backend
         return self._backend.name
