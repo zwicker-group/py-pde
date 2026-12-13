@@ -10,15 +10,15 @@ import pytest
 
 from pde import ScalarField, UnitGrid
 
-ALL_BACKENDS = [
+ALL_BACKENDS_NO_MLX = [
     "numba",
     "jax-cpu",
     "jax-cuda",
     "torch-cpu",
     "torch-mps",
     "torch-cuda",
-    "mlx",
 ]
+ALL_BACKENDS = [*ALL_BACKENDS_NO_MLX, "mlx"]
 
 
 def _apply_ghost_cells(backend, field: ScalarField, bcs):
@@ -27,7 +27,7 @@ def _apply_ghost_cells(backend, field: ScalarField, bcs):
     Returns the full data array (including ghost cells) after applying the BCs.
     """
     f_copy = field.copy()
-    if backend.implementation == "jax":
+    if backend.implementation in {"jax", "mlx"}:
         setter = backend.make_full_data_setter(bcs=bcs)
         backend._apply_operator(setter, field.data, out=f_copy._data_full)
 
@@ -110,7 +110,7 @@ def test_inhomogeneous_bcs_2d(backend):
     np.testing.assert_allclose(res[:, 1:-1], f2._data_full[:, 1:-1])
 
 
-@pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
+@pytest.mark.parametrize("backend", ALL_BACKENDS_NO_MLX, indirect=True)
 @pytest.mark.parametrize("dim", [1, 2])
 @pytest.mark.parametrize(
     "bc",

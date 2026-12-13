@@ -50,7 +50,7 @@ def test_operator_no_bc_functional_call(backend):
     np.testing.assert_allclose(result, 0)
 
     out = backend.numpy_to_native(np.empty(grid.shape))
-    if backend.implementation in {"jax", "torch"}:
+    if backend.implementation in {"jax", "torch", "mlx"}:
         with pytest.raises(RuntimeError):
             op(data_full_native, out=out)
     else:
@@ -74,7 +74,7 @@ def test_operator_functional_call_with_bc(backend):
     np.testing.assert_allclose(result, 0)
 
     out = backend.numpy_to_native(np.empty(grid.shape))
-    if backend.implementation in {"jax", "torch"}:
+    if backend.implementation in {"jax", "torch", "mlx"}:
         with pytest.raises(RuntimeError):
             op(data_native, out=out)
     else:

@@ -41,6 +41,7 @@ SOLVER_CLASSES = [
 NOT_SUPPORTED = {
     "jax": {ImplicitSolver},
     "torch": {ImplicitSolver},
+    "mlx": {ImplicitSolver},
 }
 
 ALL_BACKENDS = [

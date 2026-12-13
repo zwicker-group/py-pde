@@ -18,7 +18,7 @@ from ...fields import VectorField
 from ...grids.boundaries.axes import BoundariesList, BoundariesSetter
 from ...tools.cache import cached_method, cached_property
 from ..base import BackendBase
-from .utils import supports_dtype
+from .utils import MLX_FUNCTIONS, supports_dtype
 
 if TYPE_CHECKING:
     import types
@@ -573,7 +573,7 @@ class MLXBackend(BackendBase[mx.array]):
                 msg = "`mlx` arrays are immutable and cannot use `out`"
                 raise RuntimeError(msg)
 
-            arr_full = set_valid_and_bcs(arr)  # , args=args
+            arr_full = set_valid_and_bcs(arr, args=args)
             return operator_raw(arr_full)  # type: ignore
 
         return apply_op_mlx
@@ -713,44 +713,17 @@ class MLXBackend(BackendBase[mx.array]):
             name: self.compile_function(func) for name, func in user_functions.items()
         }
 
-        # SymPy function names mapped to MLX implementations.
-        #
-        # Basic arithmetic is emitted as Python operators and dispatches
-        # naturally to MLX arrays.
-        mlx_functions = {
-            "sin": mx.sin,
-            "cos": mx.cos,
-            "tan": mx.tan,
-            "arcsin": mx.arcsin,
-            "arccos": mx.arccos,
-            "arctan": mx.arctan,
-            "sinh": mx.sinh,
-            "cosh": mx.cosh,
-            "tanh": mx.tanh,
-            "exp": mx.exp,
-            "log": mx.log,
-            "sqrt": mx.sqrt,
-            "Abs": mx.abs,
-            "sign": mx.sign,
-            "conjugate": mx.conjugate,
-            "re": mx.real,
-            "im": mx.imag,
-        }
-
         variables = (expression.vars,) if single_arg else tuple(expression.vars)
         constants = tuple(expression.consts)
 
-        self._logger.info(
-            "Parse SymPy expression `%s` for MLX",
-            expression._sympy_expr,
-        )
+        self._logger.info("Parse SymPy expression `%s` for MLX", expression._sympy_expr)
 
         # The supplied dictionaries ensure SymPy emits calls such as
         # `sin(x)` that resolve to the MLX functions above.
         func = sympy.lambdify(
             variables + constants,
             expression._sympy_expr,
-            modules=[user_functions, mlx_functions],
+            modules=[user_functions, MLX_FUNCTIONS],
         )
 
         if constants:
@@ -769,69 +742,72 @@ class MLXBackend(BackendBase[mx.array]):
         return self.compile_function(result)
 
     def _make_expression_array(
-        self,
-        expression: TensorExpression,
-        *,
-        single_arg: bool = True,
-    ) -> Callable[
-        [mx.array | tuple[mx.array, ...]],
-        mx.array,
-    ]:
+        self, expression: TensorExpression, *, single_arg: bool = True
+    ) -> Callable[[mx.array | tuple[mx.array, ...]], mx.array]:
         """Create a compiled MLX function evaluating a tensor expression.
 
         Args:
             expression:
                 Tensor-valued symbolic expression.
             single_arg:
-                Whether all variables are supplied in one argument or as
-                separate positional arguments.
+                Whether all variables are supplied in one argument or as separate
+                positional arguments.
 
         Returns:
             A function evaluating the tensor expression using MLX arrays.
 
         Notes:
-            Unlike the JAX implementation, this version does not allocate an
-            array and fill it using indexed updates. Instead, it constructs the
-            output functionally with :func:`mlx.core.stack`.
+            Each scalar component of the SymPy array is compiled separately.
+            The final tensor is assembled functionally using :func:`mlx.core.stack`.
         """
         import sympy
 
-        if not isinstance(expression._sympy_expr, sympy.Array):
-            msg = "Expression must be an array"
+        sympy_array = expression._sympy_expr
+
+        if not isinstance(sympy_array, sympy.Array):
+            msg = "Expression must be a SymPy array"
             raise TypeError(msg)
 
-        shape = expression._sympy_expr.shape
+        shape = tuple(int(n) for n in sympy_array.shape)
         rank = len(shape)
 
         if rank > 2:
             msg = "MLX tensor expression arrays are only implemented for rank <= 2"
             raise NotImplementedError(msg)
 
-        # Build scalar expression functions for every tensor component.
+        # Compile each scalar SymPy component directly. Do not use
+        # `expression[index]`, since this can retain the complete tensor
+        # expression instead of extracting a scalar symbolic expression.
         funcs = np.empty(shape, dtype=object)
+
         for index in np.ndindex(*shape):
+            scalar_expr = sympy_array[index]
+
             funcs[index] = self.make_expression_function(
-                expression[index],
-                single_arg=True,
+                expression, single_arg=True, _sympy_expr=scalar_expr
             )
-        funcs = funcs.tolist()
+
+        def as_mlx_array(value: Any) -> mx.array:
+            """Convert scalar Python results to MLX scalar arrays if necessary."""
+            if isinstance(value, mx.array):
+                return value
+            return mx.array(value)
 
         def expression_array(
             args: mx.array | tuple[mx.array, ...] = (),
         ) -> mx.array:
-            """Evaluate all tensor-expression components."""
+            """Evaluate all components and assemble the tensor expression."""
             if rank == 0:
-                # A rank-zero SymPy Array has one scalar expression.
-                return funcs(args)
+                return as_mlx_array(funcs[()](args))
 
             if rank == 1:
-                values = [funcs[i](args) for i in range(shape[0])]
+                values = [as_mlx_array(funcs[i](args)) for i in range(shape[0])]
                 return mx.stack(values, axis=0)
 
             # rank == 2
             rows = []
             for i in range(shape[0]):
-                row = [funcs[i][j](args) for j in range(shape[1])]
+                row = [as_mlx_array(funcs[i, j](args)) for j in range(shape[1])]
                 rows.append(mx.stack(row, axis=0))
 
             return mx.stack(rows, axis=0)
@@ -897,11 +873,7 @@ class MLXBackend(BackendBase[mx.array]):
         @self.compile_function
         def gaussian_noise_impl(key: mx.array) -> mx.array:
             """Generate one Gaussian-noise realization from an MLX random key."""
-            return mx.random.normal(
-                shape=data_shape,
-                dtype=dtype,
-                key=key,
-            )
+            return mx.random.normal(shape=data_shape, dtype=dtype, key=key)
 
         def gaussian_noise() -> mx.array:
             """Return a new Gaussian-noise realization."""

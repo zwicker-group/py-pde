@@ -155,16 +155,18 @@ def test_two_args(backend, rng):
 
     for x in [rng.random(2), rng.random((2, 5))]:
         res = 2 * x[0] ** x[1]
-        np.testing.assert_allclose(e.get_function(backend)(*x), res, rtol=1e-6)
+        e_func = e.get_function(backend)
+        np.testing.assert_allclose(backend._apply_function(e_func, *x), res, rtol=1e-6)
         if x.ndim == 1:
             func = e.get_function(backend, single_arg=True)
-            np.testing.assert_allclose(func(x), res)
+            np.testing.assert_allclose(backend._apply_function(func, x), res)
 
     g = e.derivatives
     assert g.shape == (2,)
     assert g.rank == 1
     assert not g.constant
-    np.testing.assert_allclose(g.get_function(backend)(2, 3), [24, 16 * np.log(2)])
+    g_func = g.get_function(backend)
+    np.testing.assert_allclose(g_func(2, 3), [24, 16 * np.log(2)])
 
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
@@ -391,7 +393,8 @@ def test_expression_heaviside(backend, expression, value):
     assert f(-1.0) == 0
     assert f(0.0) == value
     assert f(1.0) == 1
-    np.testing.assert_allclose(f(np.array([-1.0, 0.0, 1.0])), np.array([0, value, 1]))
+    arr_res = backend._apply_function(f, np.array([-1.0, 0.0, 1.0]))
+    np.testing.assert_allclose(arr_res, np.array([0, value, 1]))
 
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
