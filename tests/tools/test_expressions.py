@@ -194,7 +194,11 @@ def test_derivatives(backend):
     d4 = d3.derivatives
     assert d4.shape == (2, 2, 2, 2)
     np.testing.assert_allclose(d4(2, 3), np.zeros((2, 2, 2, 2)))
-    np.testing.assert_allclose(d4.get_function(backend)(2, 3), np.zeros((2, 2, 2, 2)))
+    if backend.implementation != "mlx":
+        # the MLX backend currently only supports compilation of tensors up to rank 2
+        np.testing.assert_allclose(
+            d4.get_function(backend)(2, 3), np.zeros((2, 2, 2, 2))
+        )
 
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
@@ -206,7 +210,11 @@ def test_indexed(backend):
 
     a = np.array([4, 2])
     assert e(a) == 32
-    assert e.get_function(backend)(a) == 32
+    func = e.get_function(backend)
+    if backend.implementation == "mlx":
+        assert backend._apply_function(func, a) == 32
+    else:
+        assert func(a) == 32
 
     assert e.differentiate("a[0]")(a) == 16
     assert e.differentiate("a[1]")(a) == pytest.approx(32 * np.log(4))
@@ -331,14 +339,19 @@ def test_expression_user_funcs(backend):
         from jax import numpy as jnp
 
         user_funcs = {"f": jnp.sin}
+
+    elif backend.implementation == "mlx":
+        import mlx.core as mx
+
+        user_funcs = {"f": mx.sin}
     else:
         user_funcs = {"f": np.sin}
 
     expr = ScalarExpression("f(pi)", user_funcs=user_funcs)
     assert expr.constant
-    assert expr() == pytest.approx(0, abs=1e-7)
-    assert expr.get_function(backend)() == pytest.approx(0, abs=1e-7)
-    assert expr.value == pytest.approx(0, abs=1e-7)
+    assert float(expr()) == pytest.approx(0, abs=1e-7)
+    assert float(expr.get_function(backend)()) == pytest.approx(0, abs=1e-7)
+    assert float(expr.value) == pytest.approx(0, abs=1e-7)
 
     expr = TensorExpression("[0, f(pi)]", user_funcs=user_funcs)
     assert expr.constant

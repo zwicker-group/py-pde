@@ -708,6 +708,11 @@ class MLXBackend(BackendBase[mx.array]):
         """
         import sympy
 
+        if isinstance(expression._sympy_expr, sympy.Array):
+            return self._make_expression_array(
+                expression, single_arg=single_arg, user_funcs=user_funcs
+            )
+
         # Collect user functions, with explicitly supplied functions taking
         # precedence over functions stored on the expression.
         user_functions = expression.user_funcs.copy()
@@ -747,7 +752,11 @@ class MLXBackend(BackendBase[mx.array]):
         return self.compile_function(result)
 
     def _make_expression_array(
-        self, expression: TensorExpression, *, single_arg: bool = True
+        self,
+        expression: TensorExpression,
+        *,
+        single_arg: bool = True,
+        user_funcs: dict[str, Callable] | None = None,
     ) -> Callable[[mx.array | tuple[mx.array, ...]], mx.array]:
         """Create a compiled MLX function evaluating a tensor expression.
 
@@ -757,6 +766,8 @@ class MLXBackend(BackendBase[mx.array]):
             single_arg:
                 Whether all variables are supplied in one argument or as separate
                 positional arguments.
+            user_funcs:
+                Additional functions usable by the symbolic expression.
 
         Returns:
             A function evaluating the tensor expression using MLX arrays.
@@ -784,12 +795,9 @@ class MLXBackend(BackendBase[mx.array]):
         # `expression[index]`, since this can retain the complete tensor
         # expression instead of extracting a scalar symbolic expression.
         funcs = np.empty(shape, dtype=object)
-
         for index in np.ndindex(*shape):
-            scalar_expr = sympy_array[index]
-
             funcs[index] = self.make_expression_function(
-                expression, single_arg=True, _sympy_expr=scalar_expr
+                expression[index], single_arg=True, user_funcs=user_funcs
             )
 
         def as_mlx_array(value: Any) -> mx.array:
