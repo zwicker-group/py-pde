@@ -9,6 +9,8 @@ functional: operators take MLX arrays and return newly allocated MLX arrays.
 from __future__ import annotations
 
 import numbers
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any, NamedTuple, Self
 
 import mlx.core as mx
@@ -22,7 +24,7 @@ from .utils import MLX_FUNCTIONS, supports_dtype
 
 if TYPE_CHECKING:
     import types
-    from collections.abc import Callable
+    from collections.abc import Callable, Generator
 
     from numpy.typing import DTypeLike
 
@@ -76,6 +78,9 @@ class MLXBackend(BackendBase[mx.array]):
             from .config import DEFAULT_CONFIG as config
 
         super().__init__(config, name=name)
+        self._noise_states: ContextVar[list[list[mx.array]] | None] = ContextVar(
+            "mlx_noise_states", default=None
+        )
 
     def __repr__(self) -> str:
         """Return a concise representation."""
@@ -841,11 +846,36 @@ class MLXBackend(BackendBase[mx.array]):
         rhs_native = make_rhs(state, backend=self)
         return self.compile_function(rhs_native)
 
+    @contextmanager
+    def _capture_noise_states(self) -> Generator[list[list[mx.array]], None, None]:
+        """Collect the states of noise generators created within this context."""
+        noise_states: list[list[mx.array]] = []
+        token = self._noise_states.set(noise_states)
+        try:
+            yield noise_states
+        finally:
+            self._noise_states.reset(token)
+
+    def _compile_function_with_noise(
+        self, func: TFunc, noise_states: list[list[mx.array]]
+    ) -> TFunc:
+        """Compile a function while preserving its noise generators' mutable state.
+
+        Args:
+            func: Function using noise generators created within
+                :meth:`_capture_noise_states`.
+            noise_states: The list yielded by that context, containing the mutable
+                random-key states of all generators used by `func`.
+
+        Returns:
+            The compiled function, or `func` if compilation is disabled. Each call
+            advances the captured generators' states. The states must also be
+            captured by any outer MLX compilation of the returned function.
+        """
+        return self.compile_function(func, inputs=noise_states, outputs=noise_states)
+
     def make_gaussian_noise(
-        self,
-        field: TField,
-        *,
-        rng: np.random.Generator,
+        self, field: TField, *, rng: np.random.Generator
     ) -> Callable[[], mx.array]:
         """Create a function generating Gaussian white noise using MLX.
 
@@ -859,6 +889,12 @@ class MLXBackend(BackendBase[mx.array]):
         Returns:
             A callable returning a new MLX array containing Gaussian noise on each
             invocation.
+
+        Notes:
+            Each generator owns a mutable random-key state. To compile a function
+            using it, create the generator within :meth:`_capture_noise_states`
+            and pass the collected states to :meth:`_compile_function_with_noise`.
+            Otherwise, compilation can reuse the same noise realization on every call.
         """
         import mlx.core as mx
 
@@ -868,7 +904,10 @@ class MLXBackend(BackendBase[mx.array]):
         # Draw the initial seed using the py-pde/NumPy RNG. This gives a
         # reproducible relation between the external RNG and the MLX generator.
         seed = int(rng.integers(0, np.iinfo(np.uint32).max, endpoint=True))
-        key = mx.random.key(seed)
+        key_state = [mx.random.key(seed)]
+        noise_states = self._noise_states.get()
+        if noise_states is not None:
+            noise_states.append(key_state)
 
         @self.compile_function
         def gaussian_noise_impl(key: mx.array) -> mx.array:
@@ -877,21 +916,8 @@ class MLXBackend(BackendBase[mx.array]):
 
         def gaussian_noise() -> mx.array:
             """Return a new Gaussian-noise realization."""
-            nonlocal key
-
-            # Keep one key for future calls and use a separate subkey for this
-            # realization.
-            key, noise_key = mx.random.split(key)
-
-            result = gaussian_noise_impl(noise_key)
-
-            # This is optional for ordinary MLX use, since evaluation is lazy.
-            # It can be useful if the caller immediately transfers the result to
-            # NumPy or needs to synchronize computation.
-            #
-            # mx.eval(result)
-
-            return result
+            key_state[0], noise_key = mx.random.split(key_state[0])
+            return gaussian_noise_impl(noise_key)
 
         return gaussian_noise
 

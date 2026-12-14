@@ -24,6 +24,7 @@ from ...solvers import (
 )
 from ...solvers.base import AdaptiveSolverBase, SolverBase, _make_dt_adjuster
 from ...tools.math import OnlineStatistics
+from .backend import MLXBackend
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -73,8 +74,7 @@ def _make_post_step_hook(solver: SolverBase, state: TField) -> StepperHook:
 
 
 def _make_crank_nicolson_single_step(
-    solver: CrankNicolsonSolver,
-    state: TField,
+    solver: CrankNicolsonSolver, state: TField
 ) -> Callable[[mx.array, mx.array], mx.array]:
     """Return an MLX-compatible Crank-Nicolson step function.
 
@@ -103,10 +103,7 @@ def _make_crank_nicolson_single_step(
 
     @solver.backend.compile_function
     def crank_nicolson_iteration(
-        state_cur: mx.array,
-        state_t: mx.array,
-        rate_t: mx.array,
-        t: mx.array,
+        state_cur: mx.array, state_t: mx.array, rate_t: mx.array, t: mx.array
     ) -> tuple[mx.array, mx.array]:
         """Perform one fixed-point iteration and return state and error."""
         state_cn = state_t + 0.5 * dt_array * (
@@ -134,10 +131,7 @@ def _make_crank_nicolson_single_step(
     return crank_nicolson_step
 
 
-def _make_fixed_stepper(
-    solver: SolverBase,
-    state: TField,
-) -> MLXInnerStepperType:
+def _make_fixed_stepper(solver: SolverBase, state: TField) -> MLXInnerStepperType:
     """Return a backend-level MLX stepping function for fixed time stepping.
 
     Args:
@@ -157,15 +151,17 @@ def _make_fixed_stepper(
         raise NotImplementedError(msg)
 
     else:
-        single_step = solver._make_single_step_fixed_dt(state, dt)
-        single_step = solver.backend.compile_function(single_step)
+        assert isinstance(solver.backend, MLXBackend)
+        with solver.backend._capture_noise_states() as noise_states:
+            single_step = solver._make_single_step_fixed_dt(state, dt)
+        single_step = solver.backend._compile_function_with_noise(
+            single_step, noise_states
+        )
 
     post_step_hook = _make_post_step_hook(solver, state)
 
     def fixed_stepper(
-        state_data: mx.array,
-        t_start: float,
-        t_end: float,
+        state_data: mx.array, t_start: float, t_end: float
     ) -> tuple[mx.array, float]:
         """Advance ``state_data`` using fixed time steps."""
         steps = max(1, round((t_end - t_start) / dt))
@@ -176,9 +172,7 @@ def _make_fixed_stepper(
 
             state_data = single_step(state_data, t_native)
             state_data, solver.info["post_step_data"] = post_step_hook(
-                state_data,
-                t,
-                solver.info["post_step_data"],
+                state_data, t, solver.info["post_step_data"]
             )
 
         solver.info["steps"] += steps
@@ -189,8 +183,7 @@ def _make_fixed_stepper(
 
 
 def _make_adams_bashforth_stepper(
-    solver: AdamsBashforthSolver,
-    state: TField,
+    solver: AdamsBashforthSolver, state: TField
 ) -> MLXInnerStepperType:
     """Return a backend-level Adams-Bashforth MLX stepping function.
 
@@ -217,9 +210,7 @@ def _make_adams_bashforth_stepper(
 
     @solver.backend.compile_function
     def adams_bashforth_step(
-        state_cur: mx.array,
-        state_prev: mx.array,
-        t: mx.array,
+        state_cur: mx.array, state_prev: mx.array, t: mx.array
     ) -> tuple[mx.array, mx.array]:
         """Perform one explicit second-order Adams-Bashforth update."""
         rhs_prev = rhs_pde(state_prev, t - dt_native)
@@ -229,16 +220,13 @@ def _make_adams_bashforth_stepper(
         return state_new, state_cur
 
     def fixed_stepper(
-        state_data: mx.array,
-        t_start: float,
-        t_end: float,
+        state_data: mx.array, t_start: float, t_end: float
     ) -> tuple[mx.array, float]:
         """Advance ``state_data`` using Adams-Bashforth steps."""
         if state_prev_holder[0] is None:
             t_start_native = _time_array(t_start)
             state_prev_holder[0] = state_data - dt_native * rhs_pde(
-                state_data,
-                t_start_native,
+                state_data, t_start_native
             )
 
         state_prev = state_prev_holder[0]
@@ -247,15 +235,11 @@ def _make_adams_bashforth_stepper(
         for i in range(steps):
             t = t_start + i * dt
             state_data, state_prev = adams_bashforth_step(
-                state_data,
-                state_prev,
-                _time_array(t),
+                state_data, state_prev, _time_array(t)
             )
 
             state_data, solver.info["post_step_data"] = post_step_hook(
-                state_data,
-                t,
-                solver.info["post_step_data"],
+                state_data, t, solver.info["post_step_data"]
             )
 
         state_prev_holder[0] = state_prev
@@ -271,8 +255,7 @@ def _make_adams_bashforth_stepper(
 
 
 def _make_adaptive_stepper_general(
-    solver: AdaptiveSolverBase,
-    state: TField,
+    solver: AdaptiveSolverBase, state: TField
 ) -> MLXInnerStepperType:
     """Return a backend-level MLX stepping function for adaptive stepping.
 
@@ -295,9 +278,7 @@ def _make_adaptive_stepper_general(
     dt_min = float(solver.dt_min)
 
     def adaptive_stepper(
-        state_data: mx.array,
-        t_start: float,
-        t_end: float,
+        state_data: mx.array, t_start: float, t_end: float
     ) -> tuple[mx.array, float]:
         """Advance the state adaptively."""
         dt_opt = float(solver.info["dt"])
@@ -308,9 +289,7 @@ def _make_adaptive_stepper_general(
             dt_step = max(min(dt_opt, t_end - t), dt_min)
 
             new_state, error = single_step_error(
-                state_data,
-                _time_array(t),
-                _time_array(dt_step),
+                state_data, _time_array(t), _time_array(dt_step)
             )
             error_rel = _to_float(error) / tolerance
 
@@ -379,9 +358,7 @@ def _make_adaptive_stepper_euler(
         return step_small, rate_midpoint, error
 
     def adaptive_stepper(
-        state_data: mx.array,
-        t_start: float,
-        t_end: float,
+        state_data: mx.array, t_start: float, t_end: float
     ) -> tuple[mx.array, float]:
         """Advance the state adaptively using Euler step doubling."""
         dt_opt = float(solver.info["dt"])
@@ -395,10 +372,7 @@ def _make_adaptive_stepper_euler(
 
             try:
                 step_small, _rate_midpoint, error = estimate_euler_step(
-                    state_data,
-                    rate,
-                    _time_array(t),
-                    _time_array(dt_step),
+                    state_data, rate, _time_array(t), _time_array(dt_step)
                 )
             except Exception:
                 error_rel = float("nan")
@@ -418,9 +392,7 @@ def _make_adaptive_stepper_euler(
                     t += dt_step
 
                     state_data, solver.info["post_step_data"] = post_step_hook(
-                        step_small,
-                        t,
-                        solver.info["post_step_data"],
+                        step_small, t, solver.info["post_step_data"]
                     )
                     solver.info["dt_statistics"].add(dt_step)
 
@@ -438,10 +410,7 @@ def _make_adaptive_stepper_euler(
     return adaptive_stepper
 
 
-def make_inner_stepper(
-    solver: SolverBase,
-    state: TField,
-) -> MLXInnerStepperType:
+def make_inner_stepper(solver: SolverBase, state: TField) -> MLXInnerStepperType:
     """Return the backend-level stepping function for the MLX backend.
 
     Args:
@@ -455,18 +424,14 @@ def make_inner_stepper(
     """
     if solver.__class__ not in TESTED_SOLVERS:
         solver._logger.warning(
-            "Solver %s not explicitly tested for backend %s",
-            solver,
-            solver.backend,
+            "Solver %s not explicitly tested for backend %s", solver, solver.backend
         )
 
     if isinstance(solver, AdaptiveSolverBase) and solver.adaptive:
         if isinstance(solver, EulerSolver):
             return _make_adaptive_stepper_euler(solver, state)
-
         return _make_adaptive_stepper_general(solver, state)
 
     if isinstance(solver, AdamsBashforthSolver):
         return _make_adams_bashforth_stepper(solver, state)
-
     return _make_fixed_stepper(solver, state)

@@ -35,6 +35,36 @@ def test_random_noise_basic(backend, rng):
     assert test_res.pvalue > 0.01  # expect Gaussian distribution
 
 
+@pytest.mark.parametrize("backend", ["mlx"], indirect=True)
+@pytest.mark.parametrize("compiled", [False, True])
+def test_mlx_compile_function_with_noise(backend, compiled, monkeypatch):
+    """Test compiled functions retain the state of multiple noise generators."""
+    monkeypatch.setitem(backend.config, "compile", compiled)
+    field = ScalarField(UnitGrid([1000]))
+
+    def make_function():
+        with backend._capture_noise_states() as noise_states:
+            noise_a = backend.make_gaussian_noise(field, rng=np.random.default_rng(1))
+            noise_b = backend.make_gaussian_noise(field, rng=np.random.default_rng(2))
+
+            def sample():
+                return noise_a(), noise_b()
+
+        return backend._compile_function_with_noise(sample, noise_states)
+
+    sample_a, sample_b = make_function(), make_function()
+    first = tuple(map(backend.native_to_numpy, sample_a()))
+    second = tuple(map(backend.native_to_numpy, sample_a()))
+    first_repeat = tuple(map(backend.native_to_numpy, sample_b()))
+    second_repeat = tuple(map(backend.native_to_numpy, sample_b()))
+    for a, b, a_repeat, b_repeat in zip(
+        first, second, first_repeat, second_repeat, strict=True
+    ):
+        np.testing.assert_array_equal(a, a_repeat)
+        np.testing.assert_array_equal(b, b_repeat)
+        assert not np.array_equal(a, b)
+
+
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
 def test_operator_no_bc_functional_call(backend):
     """Test no-BC operators support functional call and optional `out`."""
