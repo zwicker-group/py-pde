@@ -72,7 +72,12 @@ class CrankNicolsonSolver(SolverBase):
         rhs = self.backend.make_pde_rhs(self.pde, state)
         maxiter = int(self.maxiter)
         maxerror2 = self.maxerror**2
-        α = self.explicit_fraction
+        # convert values to dtype of state data
+        real_type = state.data.real.dtype.type
+        α1 = real_type(self.explicit_fraction)
+        α2 = real_type(1 - self.explicit_fraction)
+        dt = real_type(dt)
+        half_dt = real_type(0.5 * dt)
 
         # handle deterministic version of the pde
         def crank_nicolson_step(state_data: TNativeArray, t: float) -> TNativeArray:
@@ -91,8 +96,8 @@ class CrankNicolsonSolver(SolverBase):
                 state_prev = state_cur  # keep previous state to judge convergence
 
                 # new state is weighted average of explicit and Crank-Nicolson steps
-                state_cn = state_t + 0.5 * dt * (rhs(state_cur, t + dt) + rate_t)
-                state_cur = α * state_cur + (1 - α) * state_cn
+                state_cn = state_t + half_dt * (rhs(state_cur, t + dt) + rate_t)
+                state_cur = α1 * state_cur + α2 * state_cn
 
                 # calculate mean squared error
                 diff = state_cur - state_prev
