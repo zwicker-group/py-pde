@@ -522,32 +522,13 @@ class PDE(SDEBase):
             backend=backend, single_arg=False, user_funcs=ops
         )
 
-        if backend.implementation in {"numpy", "numba"}:
-            # Even in the `numpy` backend, we need to prepare the bc_args to be
-            # compatible with numba, since the standard operators in the `numpy`
-            # backend are still compiled with numba by default.
-
-            def rhs_func(*args) -> NumericArray:
-                """Wrapper that inserts the extra arguments and initialized bc_args."""
-                bc_args = TimeArgs(t=args[-1])  # pass time to differential operators
-                # Here, the `None` is required by the signature we choose. It
-                # essentially indicates that we do not supply an output array,
-                # consistent with the definition of operators.
-                return func_inner(*args, None, bc_args, *extra_args)  # type: ignore
-
-        elif backend.implementation in {"jax", "torch"}:
-
-            def rhs_func(*args) -> jax.Array | torch.Tensor:  # type: ignore
-                """Wrapper that inserts the extra arguments and initialized bc_args."""
-                bc_args = TimeArgs(t=args[-1])  # pass time to differential operators
-                # Here, the `None` is required by the signature we choose. It
-                # essentially indicates that we do not supply an output array,
-                # consistent with the definition of operators.
-                return func_inner(*args, None, bc_args, *extra_args)  # type: ignore
-
-        else:
-            msg = f"Backend `{backend}` is not implemented"
-            raise NotImplementedError(msg)
+        def rhs_func(*args) -> TNativeArray:
+            """Wrapper that inserts the extra arguments and initialized bc_args."""
+            bc_args = TimeArgs(t=args[-1])  # pass time to differential operators
+            # Here, the `None` is required by the signature we choose. It
+            # essentially indicates that we do not supply an output array,
+            # consistent with the definition of operators.
+            return func_inner(*args, None, bc_args, *extra_args)  # type: ignore
 
         # compile the function if necessary
         return backend.compile_function(rhs_func)

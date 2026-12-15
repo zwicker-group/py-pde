@@ -23,6 +23,7 @@ class Requirement:
     usage: str = ""  # description for how the package is used in py-pde
     relation: str | None = None  # relation used to compare version number
     groups: set[str] = field(default_factory=set)  # define requirement groups
+    extra_requirements: str = ""  # additional requirements, e.g., on platform
 
     @property
     def short_version(self) -> str:
@@ -48,6 +49,8 @@ class Requirement:
         """
         if self.relation is not None:
             relation = self.relation
+        if self.extra_requirements:
+            return f"{self.name}{relation}{self.version_min}; {self.extra_requirements}"
         return f"{self.name}{relation}{self.version_min}"
 
 
@@ -138,6 +141,13 @@ REQUIREMENTS = [
         version_min="2.9",
         usage="Using `torch` as a backend",
         groups={"full", "docs"},
+    ),
+    Requirement(
+        name="mlx",
+        version_min="0.32",
+        usage="Using `mlx` as a backend",
+        groups={"full", "docs"},
+        extra_requirements="sys_platform == 'darwin' and platform_machine == 'arm64'",
     ),
     Requirement(
         name="ipython",

@@ -10,9 +10,8 @@
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
-
-import numpy as np
 
 from ..tools.misc import get_array_namespace
 from .euler import _DUMMY_FUNCTION_2ARGS, EulerSolver
@@ -96,7 +95,7 @@ class MilsteinSolver(EulerSolver):
         rhs_noise = self.backend.compile_function(rhs_noise)
 
         # noise increment scales with square root of time step
-        dt_sqrt = np.sqrt(dt)
+        dt_sqrt = math.sqrt(dt)
         # noise variance scales with inverse cell volumes
         inv_cell = 1 / state.grid.cell_volumes
 

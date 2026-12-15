@@ -446,9 +446,7 @@ class JaxBackend(BackendBase[jax.Array]):
 
         raise NotImplementedError
 
-    def make_full_data_setter(  # type: ignore
-        self, bcs: BoundariesBase
-    ) -> JaxDataSetter:
+    def make_full_data_setter(self, bcs: BoundariesBase) -> JaxDataSetter:  # type: ignore
         """Create a function to set the valid part of a full data array.
 
         Args:
@@ -897,10 +895,9 @@ class JaxBackend(BackendBase[jax.Array]):
                 "function calculating the evolution rate."
             )
             raise NotImplementedError(msg) from err
-        else:
-            rhs_native = make_rhs(state, backend=self)
 
         # get the compiled right hand side
+        rhs_native = make_rhs(state, backend=self)
         return self.compile_function(rhs_native)
 
     def make_gaussian_noise(

@@ -14,6 +14,7 @@ from pde import (
     UnitGrid,
     get_backend,
 )
+from pde.solvers import EulerSolver, MilsteinSolver
 from pde.tools.misc import module_available
 
 ALL_BACKENDS = [
@@ -24,6 +25,7 @@ ALL_BACKENDS = [
     "torch-cpu",
     "torch-mps",
     "torch-cuda",
+    "mlx",
 ]
 
 
@@ -102,11 +104,35 @@ def test_diffusion_sde(backend, rng):
     sol = eq.solve(field, t_range=t_range, dt=1e-4, backend=backend, tracker=None)
     var_expected = var_local * t_range / grid.typical_discretization
     dist = stats.norm(scale=np.sqrt(var_expected)).cdf
-    if backend.implementation == "torch":
-        # torch seems to have weak RNG, so random numbers are not very independent
+    if backend.implementation in {"torch", "mlx"}:
+        # seem to have weak RNG, so random numbers are not very independent
         assert stats.kstest(np.ravel(sol.data), dist).pvalue > 1e-4
     else:
         assert stats.kstest(np.ravel(sol.data), dist).pvalue > 0.1
+
+
+@pytest.mark.parametrize("backend", ["mlx"], indirect=True)
+@pytest.mark.parametrize("compiled", [False, True])
+@pytest.mark.parametrize("solver_class", [EulerSolver, MilsteinSolver])
+def test_mlx_stochastic_stepper_rng(backend, compiled, solver_class, monkeypatch):
+    """Test independent, reproducible noise across compiled steps and steppers."""
+    monkeypatch.setitem(backend.config, "compile", compiled)
+    grid = UnitGrid([4096])
+    fields = [ScalarField(grid), ScalarField(grid)]
+    steppers = []
+    for field in fields:
+        eq = DiffusionPDE(diffusivity=0, noise=0.35, rng=np.random.default_rng(42))
+        steppers.append(solver_class(eq, backend=backend).make_stepper(field, dt=0.01))
+
+    steppers[0](fields[0], 0, 0.1)
+    first_half = fields[0].data.copy()
+    steppers[1](fields[1], 0, 0.2)
+    steppers[0](fields[0], 0.1, 0.2)
+
+    np.testing.assert_allclose(fields[0].data, fields[1].data, atol=1e-6)
+    second_half = fields[0].data - first_half
+    assert abs(np.corrcoef(first_half, second_half)[0, 1]) < 0.1
+    assert np.var(fields[0].data) == pytest.approx(0.35 * 0.2, rel=0.1)
 
 
 @pytest.mark.skipif(not module_available("rocket_fft"), reason="requires `rocket-fft`")

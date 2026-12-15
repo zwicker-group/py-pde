@@ -5,6 +5,7 @@ ipython>=8
 ipywidgets>=8
 jax>=0.7
 matplotlib>=3.1
+mlx>=0.32; sys_platform == 'darwin' and platform_machine == 'arm64'
 numba>=0.59
 numpy>=2.0
 pandas>=2

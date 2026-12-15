@@ -26,6 +26,7 @@ ALL_BACKENDS_NO_NUMBA = [
     "torch-cpu",
     "torch-mps",
     "torch-cuda",
+    "mlx",
 ]
 ALL_BACKENDS = ["numba", *ALL_BACKENDS_NO_NUMBA]
 
@@ -154,16 +155,18 @@ def test_two_args(backend, rng):
 
     for x in [rng.random(2), rng.random((2, 5))]:
         res = 2 * x[0] ** x[1]
-        np.testing.assert_allclose(e.get_function(backend)(*x), res, rtol=1e-6)
+        e_func = e.get_function(backend)
+        np.testing.assert_allclose(backend._apply_function(e_func, *x), res, rtol=1e-6)
         if x.ndim == 1:
             func = e.get_function(backend, single_arg=True)
-            np.testing.assert_allclose(func(x), res)
+            np.testing.assert_allclose(backend._apply_function(func, x), res)
 
     g = e.derivatives
     assert g.shape == (2,)
     assert g.rank == 1
     assert not g.constant
-    np.testing.assert_allclose(g.get_function(backend)(2, 3), [24, 16 * np.log(2)])
+    g_func = g.get_function(backend)
+    np.testing.assert_allclose(g_func(2, 3), [24, 16 * np.log(2)])
 
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
@@ -191,7 +194,11 @@ def test_derivatives(backend):
     d4 = d3.derivatives
     assert d4.shape == (2, 2, 2, 2)
     np.testing.assert_allclose(d4(2, 3), np.zeros((2, 2, 2, 2)))
-    np.testing.assert_allclose(d4.get_function(backend)(2, 3), np.zeros((2, 2, 2, 2)))
+    if backend.implementation != "mlx":
+        # the MLX backend currently only supports compilation of tensors up to rank 2
+        np.testing.assert_allclose(
+            d4.get_function(backend)(2, 3), np.zeros((2, 2, 2, 2))
+        )
 
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
@@ -203,7 +210,11 @@ def test_indexed(backend):
 
     a = np.array([4, 2])
     assert e(a) == 32
-    assert e.get_function(backend)(a) == 32
+    func = e.get_function(backend)
+    if backend.implementation == "mlx":
+        assert backend._apply_function(func, a) == 32
+    else:
+        assert func(a) == 32
 
     assert e.differentiate("a[0]")(a) == 16
     assert e.differentiate("a[1]")(a) == pytest.approx(32 * np.log(4))
@@ -328,14 +339,19 @@ def test_expression_user_funcs(backend):
         from jax import numpy as jnp
 
         user_funcs = {"f": jnp.sin}
+
+    elif backend.implementation == "mlx":
+        import mlx.core as mx
+
+        user_funcs = {"f": mx.sin}
     else:
         user_funcs = {"f": np.sin}
 
     expr = ScalarExpression("f(pi)", user_funcs=user_funcs)
     assert expr.constant
-    assert expr() == pytest.approx(0, abs=1e-7)
-    assert expr.get_function(backend)() == pytest.approx(0, abs=1e-7)
-    assert expr.value == pytest.approx(0, abs=1e-7)
+    assert float(expr()) == pytest.approx(0, abs=1e-7)
+    assert float(expr.get_function(backend)()) == pytest.approx(0, abs=1e-7)
+    assert float(expr.value) == pytest.approx(0, abs=1e-7)
 
     expr = TensorExpression("[0, f(pi)]", user_funcs=user_funcs)
     assert expr.constant
@@ -390,7 +406,8 @@ def test_expression_heaviside(backend, expression, value):
     assert f(-1.0) == 0
     assert f(0.0) == value
     assert f(1.0) == 1
-    np.testing.assert_allclose(f(np.array([-1.0, 0.0, 1.0])), np.array([0, value, 1]))
+    arr_res = backend._apply_function(f, np.array([-1.0, 0.0, 1.0]))
+    np.testing.assert_allclose(arr_res, np.array([0, value, 1]))
 
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)

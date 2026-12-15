@@ -31,6 +31,7 @@ ALL_BACKENDS = [
     "torch-cpu",
     "torch-mps",
     "torch-cuda",
+    "mlx",
 ]
 
 

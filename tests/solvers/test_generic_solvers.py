@@ -25,7 +25,6 @@ from pde.solvers import (
     MilsteinSolver,
     RungeKuttaSolver,
     ScipySolver,
-    SolverBase,
     registered_solvers,
 )
 
@@ -39,8 +38,7 @@ SOLVER_CLASSES = [
     ScipySolver,
 ]
 
-# list solvers that a not supported for certain backends
-NOT_SUPPORTED: dict[str, set[SolverBase]] = {}
+NOT_SUPPORTED = {"mlx": {ImplicitSolver}}
 
 ALL_BACKENDS = [
     "numpy",
@@ -50,6 +48,7 @@ ALL_BACKENDS = [
     "torch-cpu",
     "torch-mps",
     "torch-cuda",
+    "mlx",
 ]
 
 

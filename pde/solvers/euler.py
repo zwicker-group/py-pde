@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -102,7 +103,7 @@ class EulerSolver(AdaptiveSolverBase):
         rhs_noise = self.backend.compile_function(rhs_noise)
 
         # noise increment scales with square root of time step
-        dt_sqrt = np.sqrt(dt)
+        dt_sqrt = math.sqrt(dt)
         # noise variance scales with inverse cell volumes
         inv_cell = 1 / state.grid.cell_volumes
 

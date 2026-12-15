@@ -82,34 +82,34 @@ def test_storage_write(atol, can_clear, storage_factory):
     grid = UnitGrid([dim])
     field = ScalarField(grid)
 
-    storage = storage_factory(info={"a": 1})
-    storage.start_writing(field, info={"b": 2})
+    store = storage_factory(info={"a": 1})
+    store.start_writing(field, info={"b": 2})
     field.data = np.arange(dim)
-    storage.append(field, 0)
+    store.append(field, 0)
     field.data = np.arange(dim)
-    storage.append(field, 1)
-    storage.end_writing()
+    store.append(field, 1)
+    store.end_writing()
 
-    assert not storage.has_collection
+    assert not store.has_collection
 
-    np.testing.assert_allclose(storage.times, np.arange(2))
-    for f in storage:
+    np.testing.assert_allclose(store.times, np.arange(2))
+    for f in store:
         np.testing.assert_allclose(f.data, np.arange(dim), atol=atol)
     for i in range(2):
-        np.testing.assert_allclose(storage[i].data, np.arange(dim), atol=atol)
-    assert {"a": 1, "b": 2}.items() <= storage.info.items()
+        np.testing.assert_allclose(store[i].data, np.arange(dim), atol=atol)
+    assert {"a": 1, "b": 2}.items() <= store.info.items()
 
     if can_clear:
-        storage = storage_factory()
-        storage.clear()
+        store = storage_factory()
+        store.clear()
         for i in range(3):
-            storage.start_writing(field)
+            store.start_writing(field)
             field.data = np.arange(dim) + i
-            storage.append(field, i)
-            storage.end_writing()
+            store.append(field, i)
+            store.end_writing()
 
-        assert len(storage) == 3
-        np.testing.assert_allclose(storage.times, np.arange(3))
+        assert len(store) == 3
+        np.testing.assert_allclose(store.times, np.arange(3))
 
 
 def test_storage_truncation(tmp_path, rng):
@@ -127,8 +127,8 @@ def test_storage_truncation(tmp_path, rng):
 
         eq.solve(state, t_range=0.1, dt=0.001, backend="numpy", tracker=tracker_list)
         if truncate:
-            for storage in storages:
-                storage.clear()
+            for store in storages:
+                store.clear()
         eq.solve(
             state, t_range=[0.1, 0.2], dt=0.001, backend="numpy", tracker=tracker_list
         )
@@ -136,16 +136,16 @@ def test_storage_truncation(tmp_path, rng):
         times = np.arange(0.1, 0.201, 0.01)
         if not truncate:
             times = np.r_[np.arange(0, 0.101, 0.01), times]
-        for storage in storages:
-            msg = f"truncate={truncate}, storage={storage}"
-            np.testing.assert_allclose(storage.times, times, err_msg=msg)
+        for store in storages:
+            msg = f"truncate={truncate}, store={store}"
+            np.testing.assert_allclose(store.times, times, err_msg=msg)
 
         if platform.system() == "Windows":
-            for storage in storages:
-                if isinstance(storage, FileStorage):
-                    storage.close()
+            for store in storages:
+                if isinstance(store, FileStorage):
+                    store.close()
 
-        assert not storage.has_collection
+        assert not store.has_collection
 
 
 @pytest.mark.parametrize(("atol", "can_clear", "storage_class"), STORAGE_CLASSES_ALL)
@@ -198,33 +198,33 @@ def test_storing_collection(storage_factory, rng):
     fc = FieldCollection([f1, f2, f3])
 
     # store some data
-    storage = storage_factory()
-    storage.start_writing(fc)
-    storage.append(fc, 0)
-    storage.append(fc, 1)
-    storage.end_writing()
+    store = storage_factory()
+    store.start_writing(fc)
+    store.append(fc, 0)
+    store.append(fc, 1)
+    store.end_writing()
 
-    assert storage.has_collection
-    assert storage.extract_field(0)[0] == f1
-    assert storage.extract_field(1)[0] == f2
-    assert storage.extract_field(2)[0] == f3
-    assert storage.extract_field(0)[0].label == "a"
-    assert storage.extract_field(0, label="new label")[0].label == "new label"
-    assert storage.extract_field(0)[0].label == "a"  # do not alter label
-    assert storage.extract_field("a")[0] == f1
-    assert storage.extract_field("b")[0] == f2
-    assert storage.extract_field("c")[0] == f3
+    assert store.has_collection
+    assert store.extract_field(0)[0] == f1
+    assert store.extract_field(1)[0] == f2
+    assert store.extract_field(2)[0] == f3
+    assert store.extract_field(0)[0].label == "a"
+    assert store.extract_field(0, label="new label")[0].label == "new label"
+    assert store.extract_field(0)[0].label == "a"  # do not alter label
+    assert store.extract_field("a")[0] == f1
+    assert store.extract_field("b")[0] == f2
+    assert store.extract_field("c")[0] == f3
     with pytest.raises(ValueError):
-        storage.extract_field("nonsense")
+        store.extract_field("nonsense")
 
-    assert storage.view_field(0)[0] == f1
-    assert storage.view_field(1)[0] == f2
-    assert storage.view_field(2)[0] == f3
-    assert storage.view_field("a")[0] == f1
-    assert storage.view_field("b")[0] == f2
-    assert storage.view_field("c")[0] == f3
+    assert store.view_field(0)[0] == f1
+    assert store.view_field(1)[0] == f2
+    assert store.view_field(2)[0] == f3
+    assert store.view_field("a")[0] == f1
+    assert store.view_field("b")[0] == f2
+    assert store.view_field("c")[0] == f3
     with pytest.raises(ValueError):
-        storage.view_field("nonsense")
+        store.view_field("nonsense")
 
 
 @pytest.mark.parametrize(
@@ -317,18 +317,18 @@ def test_storage_mpi(solver, atol, can_clear, storage_factory, rng):
     grid = UnitGrid([8])
     field = ScalarField.random_normal(grid, rng=rng).smooth(1)
 
-    storage = storage_factory()
+    store = storage_factory()
     res = eq.solve(
         field,
         t_range=0.1,
         dt=0.001,
         solver=solver,
-        tracker=[storage.tracker(0.01)],
+        tracker=[store.tracker(0.01)],
     )
 
     if mpi.is_main:
         assert res.integral == pytest.approx(field.integral)
-        assert len(storage) == 11
+        assert len(store) == 11
 
 
 @pytest.mark.parametrize(("atol", "can_clear", "storage_class"), STORAGE_CLASSES_ALL)
@@ -340,9 +340,9 @@ def test_storing_transformation_collection(atol, can_clear, storage_factory, rng
     def trans1(field, t):
         return FieldCollection([field, 2 * field + t])
 
-    storage = storage_factory()
+    store = storage_factory()
     eq = DiffusionPDE()
-    trackers = [storage.tracker(0.01, transformation=trans1)]
+    trackers = [store.tracker(0.01, transformation=trans1)]
     eq.solve(
         field,
         t_range=0.1,
@@ -351,8 +351,8 @@ def test_storing_transformation_collection(atol, can_clear, storage_factory, rng
         tracker=trackers,
     )
 
-    assert storage.has_collection
-    for t, sol in storage.items():
+    assert store.has_collection
+    for t, sol in store.items():
         a, a2 = sol
         np.testing.assert_allclose(a2.data, 2 * a.data + t, atol=atol)
 
@@ -363,14 +363,14 @@ def test_storing_transformation_scalar(atol, can_clear, storage_factory, rng):
     grid = UnitGrid([8])
     field = ScalarField.random_uniform(grid, rng=rng).smooth(1)
 
-    storage = storage_factory()
+    store = storage_factory()
     eq = DiffusionPDE(diffusivity=0)
-    trackers = [storage.tracker(0.01, transformation=lambda f: f**2)]
+    trackers = [store.tracker(0.01, transformation=lambda f: f**2)]
     eq.solve(field, t_range=0.1, dt=0.001, backend="numpy", tracker=trackers)
 
-    assert not storage.has_collection
-    for sol in storage:
-        if isinstance(storage, MovieStorage):
+    assert not store.has_collection
+    for sol in store:
+        if isinstance(store, MovieStorage):
             np.testing.assert_allclose(sol.data, field.data**2, atol=0.1)
         else:
             np.testing.assert_allclose(sol.data, field.data**2)
@@ -385,14 +385,14 @@ def test_storage_view(atol, can_clear, storage_factory, rng):
     fc = FieldCollection([f1, f2])
 
     # store some data
-    storage = storage_factory()
-    storage.start_writing(fc)
-    storage.append(fc, 0)
-    storage.append(fc, 1)
-    storage.append(fc, 2)
-    storage.end_writing()
+    store = storage_factory()
+    store.start_writing(fc)
+    store.append(fc, 0)
+    store.append(fc, 1)
+    store.append(fc, 2)
+    store.end_writing()
 
-    view = StorageView(storage, field=0)
+    view = StorageView(store, field=0)
     assert not view.has_collection
     np.testing.assert_allclose(view.times, range(3))
     assert len(view) == 3
@@ -403,11 +403,11 @@ def test_storage_view(atol, can_clear, storage_factory, rng):
         assert i == j
         np.testing.assert_allclose(field.data, f1.data, atol=atol)
 
-    field = StorageView(storage, field="a")[0]
+    field = StorageView(store, field="a")[0]
     np.testing.assert_allclose(field.data, f1.data, atol=atol)
-    field = StorageView(storage, field="b")[0]
+    field = StorageView(store, field="b")[0]
     np.testing.assert_allclose(field.data, f2.data, atol=atol)
-    field = StorageView(storage, field=1)[0]
+    field = StorageView(store, field=1)[0]
     np.testing.assert_allclose(field.data, f2.data, atol=atol)
 
 
@@ -418,12 +418,12 @@ def test_storage_simple_append(atol, can_clear, storage_factory):
     field = ScalarField(grid, [1, 2])
 
     # store some data
-    storage = storage_factory()
-    storage.append(field, 0)
-    storage.append(field, 1)
-    storage.end_writing()
+    store = storage_factory()
+    store.append(field, 0)
+    store.append(field, 1)
+    store.end_writing()
 
     # read some data
-    assert len(storage) == 2
-    assert storage[0] == field
-    assert storage[1] == field
+    assert len(store) == 2
+    assert store[0] == field
+    assert store[1] == field

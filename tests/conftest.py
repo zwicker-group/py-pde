@@ -126,6 +126,17 @@ def backend(request):
         except KeyError as err:
             pytest.skip(str(err))
 
+    elif request.param.startswith("mlx"):
+        # a mlx backend, which might possibly include a device
+        if platform.system() != "darwin" or platform.machine != "arm64":
+            pytest.skip("Test `mlx` only on Apple silicon")
+        if not module_available("mlx"):
+            pytest.skip("`mlx` is not available")
+        try:
+            backend = get_backend(request.param)
+        except KeyError as err:
+            pytest.skip(str(err))
+
     else:
         # try loading a generic backend by name
         backend = get_backend(request.param)
