@@ -38,11 +38,7 @@ SOLVER_CLASSES = [
     ScipySolver,
 ]
 
-NOT_SUPPORTED = {
-    "jax": {ImplicitSolver},
-    "torch": {ImplicitSolver},
-    "mlx": {ImplicitSolver},
-}
+NOT_SUPPORTED = {"mlx": {ImplicitSolver}}
 
 ALL_BACKENDS = [
     "numpy",
