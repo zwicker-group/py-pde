@@ -292,6 +292,27 @@ def test_stochastic_adaptive_solver(caplog, rng):
         c.run(field, dt=1e-2)
 
 
+@pytest.mark.parametrize(("variance", "derivative"), [("u", 1), ("u**2 / 2", 2)])
+def test_euler_noise_at_start_of_step(variance, derivative):
+    """Evaluate the variance and its derivative before updating the field."""
+    field = ScalarField(UnitGrid([4]), 2.0)
+    eq = PDE(
+        {"u": 4},
+        noise={"u": variance},
+        noise_interpretation="stratonovich",
+        rng=np.random.default_rng(42),
+    )
+    dt = 0.25
+    result = eq.solve(
+        field, t_range=dt, dt=dt, solver="euler", backend="numpy", tracker=None
+    )
+
+    # At u = 2 both variances are 2, but their Stratonovich corrections differ.
+    dW = np.sqrt(dt) * np.random.default_rng(42).standard_normal(field.data.shape)
+    expected = 2 + 4 * dt + np.sqrt(2) * dW + 0.25 * dt * derivative
+    np.testing.assert_allclose(result.data, expected)
+
+
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
 def test_stochastic_solvers_two_interfaces(backend, rng):
     """Compare the two noise interfaces of stochastic solvers."""

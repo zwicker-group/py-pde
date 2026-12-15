@@ -115,10 +115,16 @@ class EulerSolver(AdaptiveSolverBase):
             # evaluate field-dependent terms first without modifying fields
             evolution_rate = rhs_pde(state_data, t)
             if use_noise_variance:
+                # The variance or its derivative can be a view of state_data.
+                # Compute both coefficients before the first in-place update.
                 if has_noise_drift_term:
                     noise_var_field, noise_var_diff_field = noise_var(state_data, t)
+                    noise_drift = (
+                        0.5 * dt * noise_drift_factor * noise_var_diff_field * inv_cell
+                    )
                 else:
                     noise_var_field = noise_var(state_data, t)
+                noise_scale = nx.sqrt(noise_var_field * inv_cell)
 
             # handle second noise interface first so it uses the unchanged field
             if use_noise_realization:
@@ -131,13 +137,11 @@ class EulerSolver(AdaptiveSolverBase):
 
             if use_noise_variance:
                 dW = gaussian_noise()
-                state_data += dt_sqrt * nx.sqrt(noise_var_field * inv_cell) * dW
+                state_data += dt_sqrt * noise_scale * dW
 
                 # add a drift term if the interpretation is not Itô
                 if has_noise_drift_term:
-                    state_data += (
-                        0.5 * dt * noise_drift_factor * noise_var_diff_field * inv_cell
-                    )
+                    state_data += noise_drift
 
             return state_data
 
