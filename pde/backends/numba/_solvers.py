@@ -57,7 +57,7 @@ def _make_post_step_hook(solver: SolverBase, state: TField) -> StepperHook:
 
     # compile post_step_hook
     post_step_data_type = nb.typeof(solver.info["post_step_data"])
-    signature_hook = (nb.typeof(state.data), nb.float64, post_step_data_type)
+    signature_hook = (nb.typeof(state.data), nb.double, post_step_data_type)
     post_step_hook = jit(signature_hook, backend=solver.backend)(post_step_hook)
 
     solver._logger.debug("Compiled post-step hook")
@@ -356,6 +356,9 @@ def _make_adaptive_stepper_euler(
     tolerance = solver.tolerance
     dt_min = solver.dt_min
 
+    # ensure values have the correct dtype
+    real_type = state.data.real.dtype.type
+
     def compiled_stepper(
         state_data: NumericArray,
         t_start: float,
@@ -373,22 +376,23 @@ def _make_adaptive_stepper_euler(
         steps = 0
         while True:
             # use a smaller (but not too small) time step if close to t_end
-            dt_step = max(min(dt_opt, t_end - t), dt_min)
+            dt_step = real_type(max(min(dt_opt, t_end - t), dt_min))
+            half_dt_step = real_type(0.5 * dt_step)
 
             # do single step with dt
             step_large = state_cur + dt_step * rate
             # do double step with half the time step
-            step_small = state_cur + 0.5 * dt_step * rate
+            step_small = state_cur + half_dt_step * rate
 
             try:
                 # calculate rate at the midpoint of the double step
-                rate_midpoint = rhs_pde(step_small, t + 0.5 * dt_step)
+                rate_midpoint = rhs_pde(step_small, t + half_dt_step)
             except Exception:
                 # an exception likely signals that rate could not be calculated
                 error_rel = np.nan
             else:
                 # advance to end of double step
-                step_small += 0.5 * dt_step * rate_midpoint
+                step_small += half_dt_step * rate_midpoint
 
                 # calculate maximal error
                 error = np.abs(step_large - step_small).max()

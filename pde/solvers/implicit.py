@@ -69,6 +69,8 @@ class ImplicitSolver(SolverBase):
         rhs = self.backend.make_pde_rhs(self.pde, state)
         maxiter = int(self.maxiter)
         maxerror2 = self.maxerror**2
+        real_type = state.data.real.dtype.type
+        dt = real_type(dt)  # convert to dtype of state data
 
         # handle deterministic version of the pde
         def implicit_step(state_data: TNativeArray, t: float) -> TNativeArray:

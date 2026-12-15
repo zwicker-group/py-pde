@@ -197,7 +197,7 @@ class ProgressTracker(TrackerBase):
             t_new = min(t, self.progress_bar.total)
         else:
             t_new = t
-        self.progress_bar.n = round(t_new, self.ndigits)
+        self.progress_bar.n = round(float(t_new), self.ndigits)
         self.progress_bar.set_description("")
 
     def finalize(

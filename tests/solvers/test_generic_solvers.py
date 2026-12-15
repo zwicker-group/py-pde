@@ -38,6 +38,8 @@ SOLVER_CLASSES = [
     ScipySolver,
 ]
 
+ADAPTIVE_SOLVER_CLASSES = [EulerSolver, RungeKuttaSolver]
+
 NOT_SUPPORTED = {"mlx": {ImplicitSolver}}
 
 ALL_BACKENDS = [
@@ -207,3 +209,29 @@ def test_stochastic_solver_backend_support(solver, backend, caplog, rng):
         result = eq.solve(field, **args)
         expect = ScalarField.from_expression(grid, "0.5 + 0.5 * erf(x/2)")
         np.testing.assert_allclose(result.data, expect.data, atol=0.1, rtol=1e-2)
+
+
+@pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
+@pytest.mark.parametrize("solver_class", SOLVER_CLASSES)
+@pytest.mark.parametrize("dtype", [np.float32, np.complex64, np.complex128])
+def test_solver_dtypes(backend, solver_class, dtype, rng):
+    """Test solvers for simple PDE with different dtypes."""
+    eq = PDE({"c": "laplace(c)"})
+    grid = UnitGrid([16, 16])
+    state = ScalarField.random_normal(grid, rng=rng, dtype=dtype)
+    field = eq.solve(state, t_range=1, dt=0.1, solver=solver_class, backend=backend)
+    assert field.dtype == np.dtype(dtype)
+
+
+@pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
+@pytest.mark.parametrize("solver_class", ADAPTIVE_SOLVER_CLASSES)
+@pytest.mark.parametrize("dtype", [np.float32, np.complex64, np.complex128])
+def test_adaptive_solver_dtypes(backend, solver_class, dtype, rng):
+    """Test solvers for simple PDE with different dtypes."""
+    eq = PDE({"c": "laplace(c)"})
+    grid = UnitGrid([16, 16])
+    state = ScalarField.random_normal(grid, rng=rng, dtype=dtype)
+    field = eq.solve(
+        state, t_range=1, dt=0.1, adaptive=True, solver=solver_class, backend=backend
+    )
+    assert field.dtype == np.dtype(dtype)
