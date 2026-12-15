@@ -313,6 +313,30 @@ def test_euler_noise_at_start_of_step(variance, derivative):
     np.testing.assert_allclose(result.data, expected)
 
 
+@pytest.mark.parametrize("backend", ["numpy", "numba"], indirect=True)
+def test_euler_drift_with_noise_realization(backend):
+    """Evaluate the drift and the noise realization at the same initial state."""
+
+    class MultiplicativeNoisePDE(PDE):
+        use_noise_variance = False
+        use_noise_realization = True
+
+        def make_noise_realization(self, state, backend):
+            def realization(state_data, t):
+                # Fix the random draw to one so the noise equals the initial field.
+                return state_data
+
+            return realization
+
+    field = ScalarField(UnitGrid([4]), 2.0)
+    eq = MultiplicativeNoisePDE({"u": "u"})
+    dt = 0.25
+    result = eq.solve(
+        field, t_range=dt, dt=dt, solver="euler", backend=backend, tracker=None
+    )
+    np.testing.assert_allclose(result.data, 2 + dt * 2 + np.sqrt(dt) * 2)
+
+
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
 def test_stochastic_solvers_two_interfaces(backend, rng):
     """Compare the two noise interfaces of stochastic solvers."""

@@ -112,8 +112,8 @@ class EulerSolver(AdaptiveSolverBase):
             # support any backend following Python Array API
             nx = get_array_namespace(state_data)
 
-            # evaluate field-dependent terms first without modifying fields
-            evolution_rate = rhs_pde(state_data, t)
+            # The rate can alias state_data, so scale it before adding noise.
+            drift_step = dt * rhs_pde(state_data, t)
             if use_noise_variance:
                 # The variance or its derivative can be a view of state_data.
                 # Compute both coefficients before the first in-place update.
@@ -133,7 +133,7 @@ class EulerSolver(AdaptiveSolverBase):
                     state_data += dt_sqrt * noise_realization
 
             # apply the deterministic part and the additive noise
-            state_data += dt * evolution_rate
+            state_data += drift_step
 
             if use_noise_variance:
                 dW = gaussian_noise()
