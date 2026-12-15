@@ -292,11 +292,8 @@ class TorchImplicitEulerStepper(TorchStepper):
         self.use_noise_variance = solver.pde.is_sde and solver.pde.use_noise_variance
         if self.use_noise_variance:
             stochastic_pde = cast("SDEBase", solver.pde)
-            self.noise_var = cast(
-                "TorchRHSType",
-                stochastic_pde.make_noise_variance(
-                    state, backend=backend, ret_diff=False
-                ),
+            self.noise_var = stochastic_pde.make_noise_variance(
+                state, backend=backend, ret_diff=False
             )
             self.gaussian_noise = backend.make_gaussian_noise(
                 state, rng=stochastic_pde.rng
@@ -312,9 +309,8 @@ class TorchImplicitEulerStepper(TorchStepper):
         reference = state_data
         if self.use_noise_variance:
             scale = torch.sqrt(dt * self.noise_var(state_data, t) * self.inv_cell)
-            reference = state_data + (scale * self.gaussian_noise()).to(
-                state_data.dtype
-            )
+            update = (scale * self.gaussian_noise()).to(state_data.dtype)
+            reference = state_data + update
         estimate = (reference + dt * rate_t).contiguous()
         size = state_data.numel()
         n0 = torch.zeros((), dtype=torch.int64, device=state_data.device)
@@ -342,7 +338,7 @@ class TorchImplicitEulerStepper(TorchStepper):
             else:
                 msg = "Implicit Euler step did not converge."
             raise ConvergenceError(msg)
-        return cast("Tensor", updated)
+        return updated
 
 
 class TorchAdamsBashforthStepper(TorchStepper):

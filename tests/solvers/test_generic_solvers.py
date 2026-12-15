@@ -2,6 +2,8 @@
 .. codeauthor:: David Zwicker <david.zwicker@ds.mpg.de>
 """
 
+import logging
+
 import numpy as np
 import pytest
 
@@ -23,6 +25,7 @@ from pde.solvers import (
     MilsteinSolver,
     RungeKuttaSolver,
     ScipySolver,
+    SolverBase,
     registered_solvers,
 )
 
@@ -35,6 +38,9 @@ SOLVER_CLASSES = [
     RungeKuttaSolver,
     ScipySolver,
 ]
+
+# list solvers that a not supported for certain backends
+NOT_SUPPORTED: dict[str, set[SolverBase]] = {}
 
 ALL_BACKENDS = [
     "numpy",
@@ -110,7 +116,7 @@ def test_basic_adaptive_solver(solver_class):
 
 @pytest.mark.parametrize("solver", SOLVER_CLASSES)
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
-def test_deterministic_solver_backend_support(solver, backend):
+def test_deterministic_solver_backend_support(solver, backend, caplog):
     """Test all backends for all deterministic solvers with fixed dt."""
     eq = DiffusionPDE(noise=0)
     grid = CartesianGrid([[-6, 6]], 32)
@@ -118,14 +124,27 @@ def test_deterministic_solver_backend_support(solver, backend):
 
     args = {"t_range": 1, "solver": solver, "backend": backend, "tracker": None}
 
-    result = eq.solve(field, **args)
-    expect = ScalarField.from_expression(grid, "0.5 + 0.5 * erf(x/2)")
-    np.testing.assert_allclose(result.data, expect.data, atol=1e-2, rtol=1e-2)
+    if solver in NOT_SUPPORTED.get(backend.implementation, set()):
+        # solver is not supported by backend
+        with (
+            caplog.at_level(logging.WARNING),
+            pytest.raises((NotImplementedError, TypeError)) as exc_info,
+        ):
+            result = eq.solve(field, **args)
+        if exc_info.type is not NotImplementedError:
+            # if a random error is raised,
+            assert "not supported by backend" in caplog.text
+
+    else:
+        # solver is supported by backend
+        result = eq.solve(field, **args)
+        expect = ScalarField.from_expression(grid, "0.5 + 0.5 * erf(x/2)")
+        np.testing.assert_allclose(result.data, expect.data, atol=1e-2, rtol=1e-2)
 
 
 @pytest.mark.parametrize("solver", [EulerSolver, RungeKuttaSolver])
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
-def test_adaptive_solver_backend_support(solver, backend):
+def test_adaptive_solver_backend_support(solver, backend, caplog):
     """Test all backends for all deterministic solvers with adaptive dt."""
     eq = DiffusionPDE(noise=0)
     grid = CartesianGrid([[-6, 6]], 32)
@@ -139,14 +158,27 @@ def test_adaptive_solver_backend_support(solver, backend):
         "tracker": None,
     }
 
-    result = eq.solve(field, **args)
-    expect = ScalarField.from_expression(grid, "0.5 + 0.5 * erf(x/2)")
-    np.testing.assert_allclose(result.data, expect.data, atol=1e-2, rtol=1e-2)
+    if solver in NOT_SUPPORTED.get(backend.implementation, set()):
+        # solver is not supported by backend
+        with (
+            caplog.at_level(logging.WARNING),
+            pytest.raises((NotImplementedError, TypeError)) as exc_info,
+        ):
+            result = eq.solve(field, **args)
+        if exc_info.type is not NotImplementedError:
+            # if a random error is raised,
+            assert "not supported by backend" in caplog.text
+
+    else:
+        # solver is supported by backend
+        result = eq.solve(field, **args)
+        expect = ScalarField.from_expression(grid, "0.5 + 0.5 * erf(x/2)")
+        np.testing.assert_allclose(result.data, expect.data, atol=1e-2, rtol=1e-2)
 
 
 @pytest.mark.parametrize("solver", [EulerSolver, MilsteinSolver, ImplicitSolver])
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
-def test_stochastic_solver_backend_support(solver, backend, rng):
+def test_stochastic_solver_backend_support(solver, backend, caplog, rng):
     """Test all backends for all deterministic solvers with fixed dt."""
     eq = DiffusionPDE(noise=1e-4, rng=rng)
     grid = CartesianGrid([[-6, 6]], 32)
@@ -160,6 +192,19 @@ def test_stochastic_solver_backend_support(solver, backend, rng):
         "tracker": None,
     }
 
-    result = eq.solve(field, **args)
-    expect = ScalarField.from_expression(grid, "0.5 + 0.5 * erf(x/2)")
-    np.testing.assert_allclose(result.data, expect.data, atol=0.1, rtol=1e-2)
+    if solver in NOT_SUPPORTED.get(backend.implementation, set()):
+        # solver is not supported by backend
+        with (
+            caplog.at_level(logging.WARNING),
+            pytest.raises((NotImplementedError, TypeError)) as exc_info,
+        ):
+            result = eq.solve(field, **args)
+        if exc_info.type is not NotImplementedError:
+            # if a random error is raised,
+            assert "not supported by backend" in caplog.text
+
+    else:
+        # solver is supported by backend
+        result = eq.solve(field, **args)
+        expect = ScalarField.from_expression(grid, "0.5 + 0.5 * erf(x/2)")
+        np.testing.assert_allclose(result.data, expect.data, atol=0.1, rtol=1e-2)

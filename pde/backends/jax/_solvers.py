@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 import jax
 import jax.numpy as jnp
@@ -30,9 +30,7 @@ from ...tools.math import OnlineStatistics
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from ...pdes.base import SDEBase
     from ...tools.typing import StepperHook, TField
-    from .backend import JaxBackend
     from .typing import JaxInnerStepperType
 
 
@@ -103,6 +101,7 @@ def _make_crank_nicolson_single_step(
     alpha = float(solver.explicit_fraction)
     size = state.data.size
 
+    @solver.backend.compile_function
     def crank_nicolson_step(state_data: Array, t: float) -> Array:
         """Perform one Crank-Nicolson step using a JAX while loop."""
         # JAX arrays are immutable, so state_t can simply reference state_data.
@@ -154,7 +153,7 @@ def _make_implicit_single_step(
         raise NotImplementedError(msg)
 
     dt = float(solver.info["dt"])
-    backend = cast("JaxBackend", solver.backend)
+    backend = solver.backend
     rhs_pde = backend.make_pde_rhs(solver.pde, state)
     maxiter = int(solver.maxiter)
     maxerror2 = float(solver.maxerror**2)
@@ -163,7 +162,7 @@ def _make_implicit_single_step(
     solver.info["stochastic"] = solver.pde.is_sde
 
     if solver.pde.is_sde and solver.pde.use_noise_variance:
-        stochastic_pde = cast("SDEBase", solver.pde)
+        stochastic_pde = solver.pde
         noise_var = stochastic_pde.make_noise_variance(
             state, backend=backend, ret_diff=False
         )
@@ -234,9 +233,8 @@ def _make_fixed_stepper(solver: SolverBase, state: TField) -> JaxInnerStepperTyp
 
     # get compiled version of a single step
     if isinstance(solver, CrankNicolsonSolver):
-        single_step = solver.backend.compile_function(
-            _make_crank_nicolson_single_step(solver, state)
-        )
+        single_step = _make_crank_nicolson_single_step(solver, state)
+
     elif isinstance(solver, ImplicitSolver):
         single_step = _make_implicit_single_step(solver, state)
     else:
