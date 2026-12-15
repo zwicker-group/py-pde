@@ -25,6 +25,7 @@ from pde.solvers import (
     MilsteinSolver,
     RungeKuttaSolver,
     ScipySolver,
+    SolverBase,
     registered_solvers,
 )
 
@@ -38,10 +39,8 @@ SOLVER_CLASSES = [
     ScipySolver,
 ]
 
-NOT_SUPPORTED = {
-    "jax": {ImplicitSolver},
-    "torch": {ImplicitSolver},
-}
+# list solvers that a not supported for certain backends
+NOT_SUPPORTED: dict[str, set[SolverBase]] = {}
 
 ALL_BACKENDS = [
     "numpy",
