@@ -12,9 +12,9 @@ Measuring performance
 
 The performance of the `py-pde` package depends on many details and general 
 statements are thus difficult to make.
-However, since the core operators can be compiled using :mod:`numba`, :mod:`jax`, or
-:mod:`torch`, many operations of the package perform at speeds comparable to compiled
-languages.
+However, since the core operators can be compiled using :mod:`numba`, :mod:`jax`, 
+:mod:`torch` or :mod:`mlx`, many operations of the package perform at speeds comparable
+to compiled languages.
 For a simple test case, consider the plot on the right, which shows how much real time
 passed until a certain simulation time was reached.
 Here, the slope of the curve quantifies the raw speed of the solver, whereas the
@@ -200,7 +200,7 @@ To select a certain backend, specify it in the solver call:
 The default backend can also be controlled through :ref:`configuration`.
 
 Compiled backends usually have a one-time startup cost. For example, the first
-use of a :mod:`numba`, :mod:`jax`, or :mod:`torch` operation may compile a
+use of a :mod:`numba`, :mod:`jax`, :mod:`torch`, or :mod:`mlx` operation may compile a
 kernel. This compilation can dominate short calculations, while the compiled
 code can be much faster for large grids or long simulations. Consequently, it
 is useful to distinguish total runtime from the steady-state runtime after
@@ -268,7 +268,7 @@ assuming that one numerical-library configuration is universally optimal.
 GPU backends
 ~~~~~~~~~~~~
 
-The :mod:`jax` and :mod:`torch` backends can execute operations on GPUs when
+The :mod:`jax`, :mod:`torch`, and :mod:`mlx` backends can execute operations on GPUs when
 their GPU-enabled variants are installed and a compatible device is available.
 GPU execution is most beneficial for sufficiently large arrays and long
 calculations, where the computational work outweighs compilation and
@@ -299,6 +299,9 @@ For JAX, use:
     result = eq.solve(state, t_range=10, dt=1e-3, backend="jax:gpu:0")
 
 Here, the ``0`` additional specifies that the first GPU device should be used.
+
+The :mod:`mlx` backend is only available on Apple silicon and should use the built-in
+GPU automatically. Simple use ``backend="mlx"`` to choose this backend.
 
 A GPU is not necessarily faster for small simulations. Performance can be
 limited by compilation, host-device transfers, unsupported operations, or

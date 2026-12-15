@@ -14,9 +14,8 @@ sys.path.insert(0, os.path.abspath("../sphinx_ext/"))  # noqa: PTH100
 
 from datetime import UTC, datetime
 
-from run_autodoc import main, skip_external_inherited_members
-
 from create_requirements import MAX_PYTHON_VERSION, MIN_PYTHON_VERSION
+from run_autodoc import main, skip_external_inherited_members
 
 import pde
 
@@ -243,18 +242,50 @@ napoleon_custom_sections = None
 # -- Options for intersphinx extension ---------------------------------------
 
 # Example configuration for intersphinx: refer to the Python standard library.
+# Test URLS by appending `https://napari.org/stable/objects.inv`
 intersphinx_mapping = {
-    "h5py": ("https://docs.h5py.org/en/latest", None),
-    "jax": ("https://docs.jax.dev/en/latest/", None),
-    "matplotlib": ("https://matplotlib.org/stable", None),
-    "modelrunner": ("https://py-modelrunner.readthedocs.io/en/latest", None),
-    "napari": ("https://napari.org/", None),
-    "numba": ("https://numba.readthedocs.io/en/stable/", None),
-    "numpy": ("https://numpy.org/doc/stable", None),
-    "python": ("https://docs.python.org/3/", None),
-    "scipy": ("https://docs.scipy.org/doc/scipy/", None),
-    "sympy": ("https://docs.sympy.org/latest/", None),
-    "torch": ("https://docs.pytorch.org/docs/stable/", None),
+    "h5py": (
+        "https://docs.h5py.org/en/latest/",
+        "https://docs.h5py.org/en/latest/objects.inv",
+    ),
+    "jax": (
+        "https://docs.jax.dev/en/latest/",
+        "https://docs.jax.dev/en/latest/objects.inv",
+    ),
+    "mlx": (
+        "https://ml-explore.github.io/mlx/build/html/",
+        "https://ml-explore.github.io/mlx/build/html/objects.inv",
+    ),
+    "matplotlib": (
+        "https://matplotlib.org/stable/",
+        "https://matplotlib.org/stable/objects.inv",
+    ),
+    "modelrunner": (
+        "https://py-modelrunner.readthedocs.io/en/latest",
+        "https://py-modelrunner.readthedocs.io/en/latest/objects.inv",
+    ),
+    "napari": ("https://napari.org/stable/", "https://napari.org/stable/objects.inv"),
+    "numba": (
+        "https://numba.readthedocs.io/en/stable/",
+        "https://numba.readthedocs.io/en/stable/objects.inv",
+    ),
+    "numpy": (
+        "https://numpy.org/doc/stable/",
+        "https://numpy.org/doc/stable/objects.inv",
+    ),
+    "python": ("https://docs.python.org/3/", "https://docs.python.org/3/objects.inv"),
+    "scipy": (
+        "https://docs.scipy.org/doc/scipy/",
+        "https://docs.scipy.org/doc/scipy/objects.inv",
+    ),
+    "sympy": (
+        "https://docs.sympy.org/latest/",
+        "https://docs.sympy.org/latest/objects.inv",
+    ),
+    "torch": (
+        "https://docs.pytorch.org/docs/stable/",
+        "https://docs.pytorch.org/docs/stable/objects.inv",
+    ),
 }
 
 
