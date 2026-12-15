@@ -15,6 +15,7 @@ to load a backend in their code.
 
    ~registry.BackendRegistry
    ~jax.backend.JaxBackend
+   ~mlx.backend.MLXBackend
    ~numba.backend.NumbaBackend
    ~numba_mpi.backend.NumbaMPIBackend
    ~numpy.backend.NumpyBackend
@@ -25,6 +26,7 @@ Inheritance structure of the classes:
 
 .. inheritance-diagram::
          jax.backend.JaxBackend
+         mlx.backend.MLXBackend
          numba.backend.NumbaBackend
          numba_mpi.backend.NumbaMPIBackend
          numpy.backend.NumpyBackend
