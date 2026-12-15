@@ -18,7 +18,7 @@ defined. The associated differential operators are computed using finite differe
 which allows defining, inspecting, and solving typical PDEs that appear for instance in
 the study of dynamical systems in physics. The focus of the package lies on easy usage
 to explore the behavior of PDEs. However, core computations can be compiled
-transparently using `numba`, `jax`, or `torch` for speed.
+transparently using `numba`, `jax`, `torch`, or `mlx` for speed.
 
 [Try it online!](https://mybinder.org/v2/gh/zwicker-group/py-pde/master?filepath=examples%2Fjupyter)
 
@@ -36,7 +36,7 @@ In order to have all features of the package available, you might want to
 install the following optional packages manually (all or a subset of these):
 
 ```bash
-pip install h5py pandas mpi4py numba-mpi py-modelrunner napari ffmpeg-python
+pip install av h5py mpi4py numba-mpi pandas
 ```
 
 or using the `py-pde` package variants `mpi`, `io` and/or `interactive` (any combination):
@@ -49,6 +49,16 @@ pip install py-pde[mpi,io,interactive]
 ```
 
 Moreover, `ffmpeg` needs to be installed for creating movies.
+
+Finally, for GPU-accelerated simulations you need one of the following packages
+
+```bash
+pip install jax
+pip install torch
+pip install mlx  # only available on Apple silicon
+```
+
+Remember to [enable the correct backend, as described in the User manual](https://py-pde.readthedocs.io/en/latest/manual/performance.html#gpu-backends).
 
 ### conda
 
