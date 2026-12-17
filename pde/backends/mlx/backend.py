@@ -800,27 +800,32 @@ class MLXBackend(BackendBase[mx.array]):
                 expression[index], single_arg=True, user_funcs=user_funcs
             )
 
-        def as_mlx_array(value: Any) -> mx.array:
-            """Convert scalar Python results to MLX scalar arrays if necessary."""
-            if isinstance(value, mx.array):
-                return value
-            return mx.array(value)
-
         def expression_array(
             args: mx.array | tuple[mx.array, ...] = (),
         ) -> mx.array:
             """Evaluate all components and assemble the tensor expression."""
             if rank == 0:
-                return as_mlx_array(funcs[()](args))
+                return mx.asarray(funcs[()](args))
+
+            # cast all entries of the expression into the same shape
+            values = [mx.asarray(funcs[index](args)) for index in np.ndindex(*shape)]
+            if isinstance(args, tuple):
+                input_shapes = [getattr(arg, "shape", ()) for arg in args]
+            else:
+                input_shapes = [args.shape[1:]]
+            broadcast_shape = np.broadcast_shapes(
+                *input_shapes, *(value.shape for value in values)
+            )
+            values = [mx.broadcast_to(value, broadcast_shape) for value in values]
 
             if rank == 1:
-                values = [as_mlx_array(funcs[i](args)) for i in range(shape[0])]
                 return mx.stack(values, axis=0)
 
             # rank == 2
             rows = []
             for i in range(shape[0]):
-                row = [as_mlx_array(funcs[i, j](args)) for j in range(shape[1])]
+                start = i * shape[1]
+                row = values[start : start + shape[1]]
                 rows.append(mx.stack(row, axis=0))
 
             return mx.stack(rows, axis=0)
