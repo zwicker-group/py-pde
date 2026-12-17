@@ -128,7 +128,7 @@ def backend(request):
 
     elif request.param.startswith("mlx"):
         # a mlx backend, which might possibly include a device
-        if platform.system() != "darwin" or platform.machine != "arm64":
+        if platform.system() != "Darwin" or platform.machine() != "arm64":
             pytest.skip("Test `mlx` only on Apple silicon")
         if not module_available("mlx"):
             pytest.skip("`mlx` is not available")

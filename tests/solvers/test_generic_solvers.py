@@ -216,6 +216,9 @@ def test_stochastic_solver_backend_support(solver, backend, caplog, rng):
 @pytest.mark.parametrize("dtype", [np.float32, np.complex64, np.complex128])
 def test_solver_dtypes(backend, solver_class, dtype, rng):
     """Test solvers for simple PDE with different dtypes."""
+    if solver_class in NOT_SUPPORTED.get(backend.name, set()):
+        pytest.skip("{backend} does not support {solver_class}")
+
     eq = PDE({"c": "laplace(c)"})
     grid = UnitGrid([16, 16])
     state = ScalarField.random_normal(grid, rng=rng, dtype=dtype)
