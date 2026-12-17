@@ -29,16 +29,6 @@ if TYPE_CHECKING:
     from ..typing import MLXOperatorImplType
 
 
-def _radial_coordinates(grid: SphericalSymGrid) -> mx.array:
-    """Return the radial coordinates as an MLX array."""
-    return mx.array(np.asarray(grid.axes_coords[0], dtype=np.float32))
-
-
-def _as_mlx_array(value: np.ndarray | float) -> mx.array:
-    """Convert a numerical constant to an MLX float32 array."""
-    return mx.array(np.asarray(value, dtype=np.float32))
-
-
 @MLXBackend.register_operator(SphericalSymGrid, "laplace", rank_in=0, rank_out=0)
 def make_laplace(
     grid: SphericalSymGrid, *, conservative: bool | None = None
@@ -71,8 +61,8 @@ def make_laplace(
         assert np.isclose(rh[-1], r_max)
 
         volumes = (rh**3 - rl**3) / 3
-        factor_l = _as_mlx_array(rl**2 / (dr * volumes))
-        factor_h = _as_mlx_array(rh**2 / (dr * volumes))
+        factor_l = mx.asarray(rl**2 / (dr * volumes), dtype=mx.float32)
+        factor_h = mx.asarray(rh**2 / (dr * volumes), dtype=mx.float32)
 
         def laplace(arr: mx.array) -> mx.array:
             """Apply the conservative spherical Laplace operator."""
@@ -81,7 +71,7 @@ def make_laplace(
             return term_h - term_l
 
     else:
-        rs_mlx = _as_mlx_array(rs)
+        rs_mlx = mx.asarray(rs, dtype=mx.float32)
         dr2 = 1.0 / dr**2
 
         def laplace(arr: mx.array) -> mx.array:
@@ -215,8 +205,8 @@ def make_divergence(
         rh = rs + dr / 2
         volumes = (rh**3 - rl**3) / 3
 
-        factor_l = _as_mlx_array(rl**2 / (2.0 * volumes))
-        factor_h = _as_mlx_array(rh**2 / (2.0 * volumes))
+        factor_l = mx.asarray(rl**2 / (2.0 * volumes), dtype=mx.float32)
+        factor_h = mx.asarray(rh**2 / (2.0 * volumes), dtype=mx.float32)
 
         def divergence(arr: mx.array) -> mx.array:
             """Apply the conservative spherical divergence operator."""
@@ -235,7 +225,7 @@ def make_divergence(
             return term_h - term_l
 
     else:
-        factors = _as_mlx_array(2.0 / rs)
+        factors = mx.asarray(2.0 / rs, dtype=mx.float32)
 
         def divergence(arr: mx.array) -> mx.array:
             """Apply the non-conservative spherical divergence operator."""
@@ -274,7 +264,7 @@ def make_vector_gradient(
     """
     assert isinstance(grid, SphericalSymGrid)
 
-    rs = _radial_coordinates(grid)
+    rs = mx.asarray(grid.axes_coords[0], dtype=mx.float32)
     dr = float(grid.discretization[0])
 
     if method == "central":
@@ -334,7 +324,7 @@ def make_tensor_divergence(
         conservative = config["operators.conservative_stencil"]
 
     rs_np = np.asarray(grid.axes_coords[0], dtype=float)
-    rs = _as_mlx_array(rs_np)
+    rs = mx.asarray(rs_np, dtype=mx.float32)
     dr = float(grid.discretization[0])
 
     if conservative:
@@ -342,9 +332,9 @@ def make_tensor_divergence(
         rh = rs_np + dr / 2
         volumes = (rh**3 - rl**3) / 3
 
-        factor_l = _as_mlx_array(rl**2 / (2.0 * volumes))
-        factor_h = _as_mlx_array(rh**2 / (2.0 * volumes))
-        area_factor = _as_mlx_array((rh**2 - rl**2) / volumes)
+        factor_l = mx.asarray(rl**2 / (2.0 * volumes), dtype=mx.float32)
+        factor_h = mx.asarray(rh**2 / (2.0 * volumes), dtype=mx.float32)
+        area_factor = mx.asarray((rh**2 - rl**2) / volumes, dtype=mx.float32)
 
         def tensor_divergence(arr: mx.array) -> mx.array:
             """Apply the conservative tensor-divergence operator."""
@@ -419,10 +409,10 @@ def make_tensor_double_divergence(
 
         volumes = (rh**3 - rl**3) / 3
 
-        factor_l = _as_mlx_array(rl / volumes)
-        factor_h = _as_mlx_array(rh / volumes)
-        factor2_l = _as_mlx_array(rl**2 / (dr * volumes))
-        factor2_h = _as_mlx_array(rh**2 / (dr * volumes))
+        factor_l = mx.asarray(rl / volumes, dtype=mx.float32)
+        factor_h = mx.asarray(rh / volumes, dtype=mx.float32)
+        factor2_l = mx.asarray(rl**2 / (dr * volumes), dtype=mx.float32)
+        factor2_h = mx.asarray(rh**2 / (dr * volumes), dtype=mx.float32)
 
         def tensor_double_divergence(arr: mx.array) -> mx.array:
             """Apply the conservative tensor double-divergence operator."""
@@ -445,7 +435,7 @@ def make_tensor_double_divergence(
             return div2_rr - div2_phiphi
 
     else:
-        rs_mlx = _as_mlx_array(rs)
+        rs_mlx = mx.asarray(rs, dtype=mx.float32)
         dr2 = 1.0 / dr**2
         scale_r = 1.0 / (2.0 * dr)
 

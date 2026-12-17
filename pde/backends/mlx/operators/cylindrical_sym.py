@@ -19,22 +19,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import mlx.core as mx
-import numpy as np
 
 from ....grids.cylindrical import CylindricalSymGrid
 from ..backend import MLXBackend
 
 if TYPE_CHECKING:
     from ..typing import MLXOperatorImplType
-
-
-def _as_mlx_radius(grid: CylindricalSymGrid) -> mx.array:
-    """Return radial grid coordinates as an MLX array.
-
-    Coordinates are constructed once when the operator is created and captured
-    by the returned functional operator.
-    """
-    return mx.array(np.asarray(grid.axes_coords[0], dtype=np.float32))
 
 
 @MLXBackend.register_operator(CylindricalSymGrid, "laplace", rank_in=0, rank_out=0)
@@ -53,7 +43,7 @@ def make_laplace(grid: CylindricalSymGrid) -> MLXOperatorImplType:
 
     dr_2 = 1.0 / dr**2
     dz_2 = 1.0 / dz**2
-    rs = _as_mlx_radius(grid)
+    rs = mx.asarray(grid.axes_coords[0], dtype=mx.float32)
     factor_r = 1.0 / (2.0 * rs * dr)
 
     def laplace(arr: mx.array) -> mx.array:
@@ -169,7 +159,7 @@ def make_divergence(grid: CylindricalSymGrid) -> MLXOperatorImplType:
 
     scale_r = 0.5 / dr
     scale_z = 0.5 / dz
-    rs = _as_mlx_radius(grid)
+    rs = mx.asarray(grid.axes_coords[0], dtype=mx.float32)
 
     def divergence(arr: mx.array) -> mx.array:
         """Apply the cylindrical divergence operator to full vector data."""
@@ -203,7 +193,7 @@ def make_vector_gradient(grid: CylindricalSymGrid) -> MLXOperatorImplType:
 
     scale_r = 0.5 / dr
     scale_z = 0.5 / dz
-    rs = _as_mlx_radius(grid)
+    rs = mx.asarray(grid.axes_coords[0], dtype=mx.float32)
 
     def vector_gradient(arr: mx.array) -> mx.array:
         """Apply the cylindrical vector-gradient operator to full data."""
@@ -254,7 +244,7 @@ def make_vector_laplace(grid: CylindricalSymGrid) -> MLXOperatorImplType:
         A function taking full vector data, including ghost cells, and
         returning vector data on valid grid points.
     """
-    rs = _as_mlx_radius(grid)
+    rs = mx.asarray(grid.axes_coords[0], dtype=mx.float32)
     dr = float(grid.discretization[0])
     dz = float(grid.discretization[1])
 
@@ -324,7 +314,7 @@ def make_tensor_divergence(grid: CylindricalSymGrid) -> MLXOperatorImplType:
         A function taking full rank-two tensor data, including ghost cells,
         and returning vector data on valid grid points.
     """
-    rs = _as_mlx_radius(grid)
+    rs = mx.asarray(grid.axes_coords[0], dtype=mx.float32)
     dr = float(grid.discretization[0])
     dz = float(grid.discretization[1])
 
