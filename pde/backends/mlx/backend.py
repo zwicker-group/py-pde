@@ -861,18 +861,63 @@ class MLXBackend(BackendBase[mx.array]):
 
     @contextmanager
     def _capture_noise_states(self) -> Generator[list[list[mx.array]], None, None]:
-        """Collect the states of noise generators created within this context."""
+        """Collect mutable random-key states for MLX compilation.
+
+        Noise generators created by :meth:`make_gaussian_noise` keep their random
+        keys in mutable lists. MLX compilation must be told about these lists;
+        otherwise, a compiled function can reuse the same random realization on
+        every call. This context records generators created inside it so their
+        states can be passed to :meth:`_compile_function_with_noise`.
+
+        Nested captures propagate their collected states to the enclosing capture.
+        This lets an outer compiled function preserve the states of noise generators
+        used by compiled functions it calls.
+
+        Yields:
+            A list of mutable random-key states collected in this context.
+
+        Example:
+            .. code-block:: python
+
+                import numpy as np
+                from pde import ScalarField, UnitGrid, get_backend
+
+                backend = get_backend("mlx")
+                field = ScalarField(UnitGrid([10]))
+                with backend._capture_noise_states() as outer_states:
+                    with backend._capture_noise_states() as inner_states:
+                        noise = backend.make_gaussian_noise(
+                            field, rng=np.random.default_rng(42)
+                        )
+                    inner = backend._compile_function_with_noise(noise, inner_states)
+
+                    def sample():
+                        return inner()
+
+
+                sample = backend._compile_function_with_noise(sample, outer_states)
+                first = backend.native_to_numpy(sample())
+                second = backend.native_to_numpy(sample())
+        """
         noise_states: list[list[mx.array]] = []
+        parent_states = self._noise_states.get()
         token = self._noise_states.set(noise_states)
         try:
             yield noise_states
         finally:
             self._noise_states.reset(token)
+            if parent_states is not None:
+                parent_states.extend(noise_states)
 
     def _compile_function_with_noise(
         self, func: TFunc, noise_states: list[list[mx.array]]
     ) -> TFunc:
         """Compile a function while preserving its noise generators' mutable state.
+
+        MLX traces compiled functions and does not automatically track mutations to
+        random-key lists held in Python closures. Passing those lists as both inputs
+        and outputs of compilation makes each call use and update the current keys,
+        rather than repeatedly using the keys captured during tracing.
 
         Args:
             func: Function using noise generators created within
@@ -884,6 +929,27 @@ class MLXBackend(BackendBase[mx.array]):
             The compiled function, or `func` if compilation is disabled. Each call
             advances the captured generators' states. The states must also be
             captured by any outer MLX compilation of the returned function.
+
+        Example:
+            .. code-block:: python
+
+                import numpy as np
+                from pde import ScalarField, UnitGrid, get_backend
+
+                backend = get_backend("mlx")
+                field = ScalarField(UnitGrid([10]))
+                with backend._capture_noise_states() as states:
+                    noise = backend.make_gaussian_noise(
+                        field, rng=np.random.default_rng(42)
+                    )
+
+                    def sample():
+                        return noise()
+
+
+                sample = backend._compile_function_with_noise(sample, states)
+                first = backend.native_to_numpy(sample())
+                second = backend.native_to_numpy(sample())
         """
         return self.compile_function(func, inputs=noise_states, outputs=noise_states)
 
