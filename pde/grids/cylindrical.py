@@ -296,13 +296,13 @@ class CylindricalSymGrid(GridBase):
             # do a cut along the z axis for r=0
             axis = 1
             data_y: NumericArray | tuple[NumericArray] = data[..., 0, :]
-            label_y = f"Cut along {self.axes[2]}"
+            label_y = f"Cut along {self.axes[1]}"
 
         elif extract == "project_z" or extract == "project_axial":
             # project on the axial coordinate (average radially)
             axis = 1
             data_y = (data.mean(axis=-2),)
-            label_y = f"Projection onto {self.axes[2]}"
+            label_y = f"Projection onto {self.axes[1]}"
 
         elif extract == "project_r" or extract == "project_radial":
             # project on the radial coordinate (average axially)

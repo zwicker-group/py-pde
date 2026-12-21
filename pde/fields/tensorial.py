@@ -149,10 +149,15 @@ class Tensor2Field(DataFieldBase):
 
     def __getitem__(self, key: tuple[int | str, int | str]) -> ScalarField:
         """Extract a single component of the tensor field as a scalar field."""
+        axes = self._get_axes_index(key)
+        comp_name = "".join(self.grid.axes[ax] for ax in axes)
+        if self.label:
+            label = self.label + f"_{comp_name}"
+        else:
+            label = f"{comp_name} component"
+
         return ScalarField(
-            self.grid,
-            data=self._data_full[self._get_axes_index(key)],
-            with_ghost_cells=True,
+            self.grid, data=self._data_full[axes], with_ghost_cells=True, label=label
         )
 
     def __setitem__(
