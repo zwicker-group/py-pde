@@ -84,8 +84,8 @@ coordinates reads
         z = z
     \end{cases}
     \text{for} \; r \in [0, \infty], 
-    z \in \mathbb{R}, \; \text{and} \;
-    \phi \in [0, 2\pi)
+    \phi \in [0, 2\pi), \; \text{and} \;
+    z \in \mathbb{R}
 
 
 The associated symmetric grid :class:`~pde.grids.cylindrical.CylindricalSymGrid`
@@ -93,10 +93,12 @@ assumes that fields depend only on the coordinates :math:`r` and :math:`z`. Vect
 tensor fields still specify all components in the three-dimensional space. 
 
 .. warning::
-   The order of components in the vector and tensor fields defined on cylindrical grids
-   is different than in ordinary math. While it is common to use :math:`(r, \phi, z)`,
-   we here use the order :math:`(r, z, \phi)`. It might thus be best to access
-   components by name instead of index.
+   We use the common order of components, :math:`(r, \phi, z)`, which can lead to
+   confusions when :class:`~pde.grids.cylindrical.CylindricalSymGrid` are used. In such
+   grids, fields only depend on :math:`r` and :math:`z`, so spatial coordinates are
+   given as tuples :math:`(r, z)`. However, vectors (and tensors) can still exhibit
+   angular coordinates, so a vector field has all three components :math:`(r, z, \phi)`.
+   To avoid this confusion, it might be best to access components by name instead.
 
 
 Spatial discretization
