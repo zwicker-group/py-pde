@@ -349,7 +349,7 @@ class CylindricalSymGrid(GridBase):
             "y": self.axes_coords[1],
             "extent": extent,
             "label_x": self.axes[0],
-            "label_y": self.axes[2],
+            "label_y": self.axes[1],
             "periodic_x": self.periodic[0],
             "periodic_y": self.periodic[1],
         }
