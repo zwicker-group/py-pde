@@ -222,7 +222,9 @@ def test_solver_dtypes(backend, solver_class, dtype, rng):
     eq = PDE({"c": "laplace(c)"})
     grid = UnitGrid([16, 16])
     state = ScalarField.random_normal(grid, rng=rng, dtype=dtype)
-    field = eq.solve(state, t_range=1, dt=0.1, solver=solver_class, backend=backend)
+    field = eq.solve(
+        state, t_range=1, dt=0.1, solver=solver_class, backend=backend, tracker=None
+    )
     assert field.dtype == np.dtype(dtype)
 
 
@@ -235,6 +237,12 @@ def test_adaptive_solver_dtypes(backend, solver_class, dtype, rng):
     grid = UnitGrid([16, 16])
     state = ScalarField.random_normal(grid, rng=rng, dtype=dtype)
     field = eq.solve(
-        state, t_range=1, dt=0.1, adaptive=True, solver=solver_class, backend=backend
+        state,
+        t_range=1,
+        dt=0.1,
+        adaptive=True,
+        solver=solver_class,
+        backend=backend,
+        tracker=None,
     )
     assert field.dtype == np.dtype(dtype)
