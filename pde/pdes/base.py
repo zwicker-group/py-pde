@@ -478,7 +478,10 @@ class PDEBase(metaclass=ABCMeta):
                 Sets the time range for which the PDE is solved. This should typically
                 be a tuple of two numbers, `(t_start, t_end)`, specifying the initial
                 and final time of the simulation. If only a single value is given, it is
-                interpreted as `t_end` and the time range is `(0, t_end)`.
+                interpreted as `t_end` and the time range is `(0, t_end)`. Simulations
+                with fixed time steps cover at least this range and end after `t_end` if
+                the range is not a multiple of `dt`. Use adaptive stepping, e.g., via
+                :code:`adaptive=True`, if the simulation must end precisely at `t_end`.
             dt (float):
                 Time step of the chosen stepping scheme. If `None`, the solver chooses
                 a default value when constructing the stepping function. If adaptive
@@ -517,8 +520,10 @@ class PDEBase(metaclass=ABCMeta):
 
         Returns:
             :class:`~pde.fields.base.FieldBase`:
-            The state at the final time point. If `ret_info == True`, a tuple with the
-            final state and a dictionary with additional information is returned. Note
+            The state at the final time point. For fixed time steps, this point can be
+            later than `t_end` and later than the last time point that trackers handled.
+            If `ret_info == True`, a tuple with the final state and a dictionary with
+            additional information, including the final time point, is returned. Note
             that `None` instead of a field is returned in multiprocessing simulations if
             the current node is not the main MPI node.
         """

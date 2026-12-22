@@ -65,6 +65,8 @@ class Controller:
             t_range (float or tuple):
                 Sets the time range for which the simulation is run. If only a single
                 value `t_end` is given, the time range is assumed to be `[0, t_end]`.
+                Simulations with fixed time steps cover at least this range and end
+                after `t_end` if the range is not a multiple of the time step.
             tracker:
                 Defines trackers that process the state of the simulation at specified
                 times. A tracker is either an instance of
