@@ -192,13 +192,21 @@ def test_virtual_points_linked_data(upper):
     bc_data[:] = 4
     assert bc.get_virtual_point(data, point) == pytest.approx(4)
 
-    # test derivative boundary conditions (wrt to outwards derivative)
-    bc = BCBase.from_data(g, 0, upper, {"type": "mixed", "value": bc_data, "const": 3})
+
+@pytest.mark.parametrize("value", [0, [1, 2]])
+def test_mixed_condition_rejects_linked_value(value):
+    """Test mixed boundary values cannot be linked."""
+    grid = UnitGrid([2, 2])
+    bc = BCBase.from_data(grid, 0, False, {"type": "mixed", "value": value, "const": 3})
+    original_value = bc.value.copy()
+    original_const = bc.const.copy()
+
+    with pytest.raises(NotImplementedError, match="mixed boundary conditions"):
+        bc.link_value(np.array([3, 4]))
+
     assert not bc.value_is_linked
-    bc.link_value(bc_data)
-    assert bc.value_is_linked
-    bc_data[:] = 4
-    assert bc.get_virtual_point(data, point) == pytest.approx(1)
+    np.testing.assert_array_equal(bc.value, original_value)
+    np.testing.assert_array_equal(bc.const, original_const)
 
 
 def test_mixed_condition():

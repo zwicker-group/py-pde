@@ -1925,15 +1925,33 @@ class MixedBC(ConstBC1stOrderBase):
         """
         super().__init__(grid, axis, upper, rank=rank, value=value)
         self.const = self._parse_value(const)
-        if self.value.shape != self.const.shape:
-            # only one of the two varies along the boundary, so expand the other one
+
+        # ensure that `value` and `const` have the same shape
+        value_homogeneous = self._value.shape == self._shape_tensor
+        const_homogeneous = self.const.shape == self._shape_tensor
+        if value_homogeneous and const_homogeneous:
+            self.homogeneous = True  # only case where we can assume homogeneity
+        else:
+            # we need to broadcast at least one of the values
+            self.homogeneous = False
             full_shape = self._shape_tensor + self._shape_boundary
             shape = self._shape_tensor + (1,) * len(self._shape_boundary)
-            if self.homogeneous:  # refers to `value`
-                value = np.broadcast_to(self.value.reshape(shape), full_shape)
-                self.value = value.copy()
-            else:
+            if const_homogeneous:
                 self.const = np.broadcast_to(self.const.reshape(shape), full_shape)
+            if value_homogeneous:
+                self.value = np.broadcast_to(np.reshape(self.value, shape), full_shape)
+
+    def link_value(self, value: NumericArray):
+        """Reject linking values for mixed boundary conditions.
+
+        Args:
+            value (:class:`~numpy.ndarray`): The array to link to.
+
+        Raises:
+            NotImplementedError: Linking is not supported for mixed boundaries.
+        """
+        msg = "Linking values is not supported for mixed boundary conditions."
+        raise NotImplementedError(msg)
 
     def __eq__(self, other):
         """Checks for equality neglecting the `upper` property.
@@ -1972,8 +1990,6 @@ class MixedBC(ConstBC1stOrderBase):
             value=self.value if value is None else value,
             const=self.const if const is None else const,
         )
-        if self.value_is_linked:
-            obj.link_value(self.value)
         return obj
 
     def to_subgrid(self: MixedBC, subgrid: GridBase) -> MixedBC:

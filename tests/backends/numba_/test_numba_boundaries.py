@@ -64,17 +64,6 @@ def test_virtual_points_linked_data_nb(upper):
     ev = make_virtual_point_evaluator(bc)
     assert ev(data, point) == pytest.approx(4)
 
-    # test derivative boundary conditions (wrt to outwards derivative)
-    bc = BCBase.from_data(g, 0, upper, {"type": "mixed", "value": bc_data, "const": 3})
-    assert not bc.value_is_linked
-    bc.link_value(bc_data)
-    assert bc.value_is_linked
-    bc_data[:] = 4
-
-    assert bc.get_virtual_point(data, point) == pytest.approx(1)
-    ev = make_virtual_point_evaluator(bc)
-    assert ev(data, point) == pytest.approx(1)
-
 
 def test_inhomogeneous_bcs_1d_nb():
     """Test inhomogeneous boundary conditions in 1D grids."""
