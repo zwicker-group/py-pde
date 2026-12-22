@@ -56,7 +56,7 @@ def test_colored_noise(rng):
     # check scaling of almost uncorrelated case
     s = 5
     noise = make_correlated_noise(
-        grid.shape, dx=grid.discretization, correlation="power law", exponent=1e-10
+        grid.shape, dx=grid.discretization, correlation="power law", exponent=1e-8
     )
     n1 = s * noise()
     n2 = s * rng.normal(size=grid.shape)
