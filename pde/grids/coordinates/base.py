@@ -29,7 +29,11 @@ class DimensionError(ValueError):
 class CoordinatesBase:
     """Base class for coordinate systems."""
 
-    # properties that are defined in subclasses
+    # We assume that most coordinate systems are right-handed, but some might not
+    right_handed: bool = True
+    """bool: whether the coordinate system is right-handed"""
+
+    # Properties that are defined in subclasses:
     dim: int
     """int: spatial dimension of the coordinate system"""
     coordinate_limits: list[tuple[float, float]]
@@ -145,9 +149,7 @@ class CoordinatesBase:
         # Basic implementation based on finite difference, which should be overwritten
         # using analytical expressions for speed and accuracy
         jac: FloatingArray = np.apply_along_axis(
-            lambda p: optimize.approx_fprime(p, self.pos_to_cart),
-            axis=0,
-            arr=points,
+            lambda p: optimize.approx_fprime(p, self.pos_to_cart), axis=0, arr=points
         )
         if self.dim == 1 and jac.ndim != points.ndim + 1:
             # this happens with some versions of scipy, which collapses dimensions

@@ -2,10 +2,13 @@
 .. codeauthor:: David Zwicker <david.zwicker@ds.mpg.de>
 """
 
+import itertools
+
 import numpy as np
 import pytest
 
-from pde import CartesianGrid, CylindricalSymGrid, ScalarField
+from pde import CartesianGrid, CylindricalSymGrid
+from pde.fields import ScalarField, Tensor2Field, VectorField
 from pde.grids.boundaries.local import NeumannBC
 
 
@@ -86,3 +89,16 @@ def test_mixed_derivatives():
     res1 = field.apply("d_dz(d_dr(c))")
     res2 = field.apply("d_dr(d_dz(c))")
     np.testing.assert_allclose(res1.data, res2.data)
+
+
+def test_coordinate_labels():
+    """Test whether components are labeled correctly."""
+    grid = CylindricalSymGrid(3, (0, 3), [2, 3])
+    vf = VectorField(grid)
+    assert vf["r"].label == "r component"
+    assert vf["z"].label == "z component"
+    assert vf["φ"].label == "φ component"
+
+    tf = Tensor2Field(grid)
+    for i, j in itertools.product("rzφ", repeat=2):
+        assert tf[i, j].label == f"{i}{j} component"

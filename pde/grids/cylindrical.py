@@ -64,7 +64,7 @@ class CylindricalSymGrid(GridBase):
     """
 
     c = CylindricalCoordinates()  # associated coordinates
-    _axes_symmetric = (1,)  # the angular axis is not described
+    _axes_symmetric = (2,)  # the angular axis is not described
     coordinate_constraints = [0, 1]  # constraint Cartesian x and y coordinates
     boundary_names = {  # name all the boundaries
         "inner": (0, False),
@@ -248,7 +248,7 @@ class CylindricalSymGrid(GridBase):
         z = rng.uniform(z_min, z_max)
         if coords == "cartesian":
             φ = rng.uniform(0, 2 * np.pi)  # additional random angle
-            return self.c._pos_to_cart(np.array([r, φ, z]))
+            return self.c._pos_to_cart(np.array([r, z, φ]))
 
         if coords == "cell":
             return self.transform(np.array([r, z]), "grid", "cell")
