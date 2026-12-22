@@ -7,7 +7,7 @@ import itertools
 import numpy as np
 import pytest
 
-from pde import CartesianGrid, CylindricalSymGrid
+from pde import CartesianGrid, CylindricalSymGrid, GridBase
 from pde.fields import ScalarField, Tensor2Field, VectorField
 from pde.grids.boundaries.local import NeumannBC
 
@@ -102,3 +102,12 @@ def test_coordinate_labels():
     tf = Tensor2Field(grid)
     for i, j in itertools.product("rzφ", repeat=2):
         assert tf[i, j].label == f"{i}{j} component"
+
+
+@pytest.mark.parametrize("radius", [3, (1, 3)])
+def test_cylindrical_grid_serialization(radius):
+    """Test whether the grid is restored from its state, including an inner radius."""
+    grid = CylindricalSymGrid(radius, (0, 2), (8, 4))
+    for restored in [grid.copy(), GridBase.from_state(grid.state_serialized)]:
+        assert restored == grid
+        assert restored.volume == pytest.approx(grid.volume)
