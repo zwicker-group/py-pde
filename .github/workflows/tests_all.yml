@@ -49,6 +49,14 @@ jobs:
         done < tests/requirements_full.txt
         pip install -r tests/requirements.txt
 
+    # The following step uninstalls jax and torch on macos since this OS would otherwise
+    # run much longer (since it also tests the mlx backend). We thus rely on testing the
+    # jax and torch backend in the other operating systems (although torch is not tested
+    # under windows since we ran into problems).
+    - if: runner.os == 'macOS' && runner.arch == 'ARM64'
+      name: Uninstall jax and torch to accelerate tests
+      run: pip uninstall -y jax torch
+
     - name: Run serial tests with pytest
       env:
         NUMBA_WARNINGS: 1
