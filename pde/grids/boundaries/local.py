@@ -1925,6 +1925,15 @@ class MixedBC(ConstBC1stOrderBase):
         """
         super().__init__(grid, axis, upper, rank=rank, value=value)
         self.const = self._parse_value(const)
+        if self.value.shape != self.const.shape:
+            # only one of the two varies along the boundary, so expand the other one
+            full_shape = self._shape_tensor + self._shape_boundary
+            shape = self._shape_tensor + (1,) * len(self._shape_boundary)
+            if self.homogeneous:  # refers to `value`
+                value = np.broadcast_to(self.value.reshape(shape), full_shape)
+                self.value = value.copy()
+            else:
+                self.const = np.broadcast_to(self.const.reshape(shape), full_shape)
 
     def __eq__(self, other):
         """Checks for equality neglecting the `upper` property.
@@ -1934,7 +1943,7 @@ class MixedBC(ConstBC1stOrderBase):
         """
         if not isinstance(other, self.__class__):
             return NotImplemented
-        return super().__eq__(other) and self.const == other.const
+        return super().__eq__(other) and np.array_equal(self.const, other.const)
 
     def copy(
         self: MixedBC,
