@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from pde import CartesianGrid, CylindricalSymGrid, ScalarField
+from pde.grids.base import GridBase
 from pde.grids.boundaries.local import NeumannBC
 
 
@@ -86,3 +87,12 @@ def test_mixed_derivatives():
     res1 = field.apply("d_dz(d_dr(c))")
     res2 = field.apply("d_dr(d_dz(c))")
     np.testing.assert_allclose(res1.data, res2.data)
+
+
+@pytest.mark.parametrize("radius", [3, (1, 3)])
+def test_cylindrical_grid_serialization(radius):
+    """Test whether the grid is restored from its state, including an inner radius."""
+    grid = CylindricalSymGrid(radius, (0, 2), (8, 4))
+    for restored in [grid.copy(), GridBase.from_state(grid.state_serialized)]:
+        assert restored == grid
+        assert restored.volume == pytest.approx(grid.volume)
