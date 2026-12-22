@@ -359,7 +359,7 @@ class _ConfigDataDict(dict):
                 If the active mode forbids deletions.
         """
         if hasattr(self, "_mode") and not self._mode.delete:
-            msg = "Cannot delete items from locked dictionary for mode {self}"
+            msg = f"Cannot delete items from locked dictionary for mode {self}"
             raise AccessError(msg)
         super().__delitem__(key)
 
@@ -375,7 +375,7 @@ class _ConfigDataDict(dict):
                 If the active mode forbids deletions.
         """
         if hasattr(self, "_mode") and not self._mode.delete:
-            msg = "Cannot delete items from locked dictionary for mode {self}"
+            msg = f"Cannot delete items from locked dictionary for mode {self}"
             raise AccessError(msg)
         super().clear()
 

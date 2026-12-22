@@ -336,7 +336,7 @@ class GridBase(metaclass=ABCMeta):
                         upper = True
                         break
                 else:
-                    msg = "Unknown boundary {index}"
+                    msg = f"Unknown boundary {index}"
                     raise KeyError(msg)
 
         else:
