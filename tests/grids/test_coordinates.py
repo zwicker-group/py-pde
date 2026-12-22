@@ -76,7 +76,10 @@ def test_coordinate_metric(c, rng):
     v1 = coordinates.CoordinatesBase._volume_factor(c, p)
     v2 = c.volume_factor(p)
     assert v1 == pytest.approx(v2)
-    assert v2 == pytest.approx(np.linalg.det(J2))
+    if c.right_handed:
+        assert v2 == pytest.approx(np.linalg.det(J2))
+    else:
+        assert v2 == pytest.approx(-np.linalg.det(J2))
 
     g = c.metric(p)
     det_g = np.linalg.det(g)
@@ -93,7 +96,10 @@ def test_coordinate_vector_fields(c, rng):
 
     # rotation must be orthogonal matrices
     rot = c.basis_rotation(p)
-    assert np.linalg.det(rot) == pytest.approx(1)
+    if c.right_handed:
+        assert np.linalg.det(rot) == pytest.approx(1)
+    else:
+        assert np.linalg.det(rot) == pytest.approx(-1)
     np.testing.assert_allclose(rot @ rot.T, np.eye(c.dim), atol=1e-16)
 
     # vector components

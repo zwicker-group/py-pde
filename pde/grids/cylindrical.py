@@ -64,7 +64,7 @@ class CylindricalSymGrid(GridBase):
     """
 
     c = CylindricalCoordinates()  # associated coordinates
-    _axes_symmetric = (1,)  # the angular axis is not described
+    _axes_symmetric = (2,)  # the angular axis is not described
     coordinate_constraints = [0, 1]  # constraint Cartesian x and y coordinates
     boundary_names = {  # name all the boundaries
         "inner": (0, False),
@@ -247,7 +247,7 @@ class CylindricalSymGrid(GridBase):
         z = rng.uniform(z_min, z_max)
         if coords == "cartesian":
             φ = rng.uniform(0, 2 * np.pi)  # additional random angle
-            return self.c._pos_to_cart(np.array([r, φ, z]))
+            return self.c._pos_to_cart(np.array([r, z, φ]))
 
         if coords == "cell":
             return self.transform(np.array([r, z]), "grid", "cell")
@@ -295,19 +295,19 @@ class CylindricalSymGrid(GridBase):
             # do a cut along the z axis for r=0
             axis = 1
             data_y: NumericArray | tuple[NumericArray] = data[..., 0, :]
-            label_y = "Cut along z"
+            label_y = f"Cut along {self.axes[1]}"
 
         elif extract == "project_z" or extract == "project_axial":
             # project on the axial coordinate (average radially)
             axis = 1
             data_y = (data.mean(axis=-2),)
-            label_y = "Projection onto z"
+            label_y = f"Projection onto {self.axes[1]}"
 
         elif extract == "project_r" or extract == "project_radial":
             # project on the radial coordinate (average axially)
             axis = 0
             data_y = (data.mean(axis=-1),)
-            label_y = "Projection onto r"
+            label_y = f"Projection onto {self.axes[0]}"
 
         else:
             msg = f"Unknown extraction method {extract}"

@@ -269,7 +269,7 @@ def test_stochastic_solver_equilibrium(
     # simulate an independent ensemble of points
     field = ScalarField(CartesianGrid([[0, 2048 * size_scale]], 2048))
     solver = solver_cls(eq, backend=backend)
-    controller = Controller(solver, t_range=5)
+    controller = Controller(solver, t_range=5, tracker=None)
     result = controller.run(field, dt=1e-3)
 
     # check whether the points exhibit the expected distribution

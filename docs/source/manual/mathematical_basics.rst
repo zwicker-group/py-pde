@@ -93,10 +93,11 @@ assumes that fields depend only on the coordinates :math:`r` and :math:`z`. Vect
 tensor fields still specify all components in the three-dimensional space. 
 
 .. warning::
-   The order of components in the vector and tensor fields defined on cylindrical grids
-   is different than in ordinary math. While it is common to use :math:`(r, \phi, z)`,
-   we here use the order :math:`(r, z, \phi)`. It might thus be best to access
-   components by name instead of index.
+   We use the component order :math:`(r, z, \phi)` instead of the more common order
+   :math:`(r, \phi, z)`, so :class:`~pde.grids.cylindrical.CylindricalSymGrid` can
+   simply skip the last component to implement azimuthal symmetry. To avoid problems
+   with the component order, one can specify components by name instead of index. Note
+   also that this order makes the coordinate system left-handed.
 
 
 Spatial discretization
