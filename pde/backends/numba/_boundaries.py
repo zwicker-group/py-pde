@@ -578,49 +578,16 @@ def _get_virtual_point_data_1storder(bc: ConstBC1stOrderBase):
 
         index = bc.grid.shape[bc.axis] - 1 if bc.upper else 0
 
-        # return boundary data such that dynamically calculated values can
-        # be used in numba compiled code. This is a work-around since numpy
-        # arrays are copied into closures, making them compile-time
-        # constants
-        if bc.value_is_linked:
-            const_val = np.array(bc.const)
-            value_func = _make_value_getter(bc)
+        const = np.array(const)
+        factor = np.array(factor)
 
-            @register_jitable(inline="always")
-            def const_func():
-                value = value_func()
-                const = np.empty_like(value)
-                for i in range(value.size):
-                    val = value.flat[i]
-                    if np.isinf(val):
-                        const.flat[i] = 0
-                    else:
-                        const.flat[i] = 2 * dx * const_val / (2 + dx * val)
-                return const
+        @register_jitable(inline="always")
+        def const_func():
+            return const
 
-            @register_jitable(inline="always")
-            def factor_func():
-                value = value_func()
-                factor = np.empty_like(value)
-                for i in range(value.size):
-                    val = value.flat[i]
-                    if np.isinf(val):
-                        factor.flat[i] = -1
-                    else:
-                        factor.flat[i] = (2 - dx * val) / (2 + dx * val)
-                return factor
-
-        else:
-            const = np.array(const)
-            factor = np.array(factor)
-
-            @register_jitable(inline="always")
-            def const_func():
-                return const
-
-            @register_jitable(inline="always")
-            def factor_func():
-                return factor
+        @register_jitable(inline="always")
+        def factor_func():
+            return factor
     else:
         msg = f"Unsupported BC {bc}"
         raise TypeError(msg)

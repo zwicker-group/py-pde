@@ -192,13 +192,21 @@ def test_virtual_points_linked_data(upper):
     bc_data[:] = 4
     assert bc.get_virtual_point(data, point) == pytest.approx(4)
 
-    # test derivative boundary conditions (wrt to outwards derivative)
-    bc = BCBase.from_data(g, 0, upper, {"type": "mixed", "value": bc_data, "const": 3})
+
+@pytest.mark.parametrize("value", [0, [1, 2]])
+def test_mixed_condition_rejects_linked_value(value):
+    """Test mixed boundary values cannot be linked."""
+    grid = UnitGrid([2, 2])
+    bc = BCBase.from_data(grid, 0, False, {"type": "mixed", "value": value, "const": 3})
+    original_value = bc.value.copy()
+    original_const = bc.const.copy()
+
+    with pytest.raises(NotImplementedError, match="mixed boundary conditions"):
+        bc.link_value(np.array([3, 4]))
+
     assert not bc.value_is_linked
-    bc.link_value(bc_data)
-    assert bc.value_is_linked
-    bc_data[:] = 4
-    assert bc.get_virtual_point(data, point) == pytest.approx(1)
+    np.testing.assert_array_equal(bc.value, original_value)
+    np.testing.assert_array_equal(bc.const, original_const)
 
 
 def test_mixed_condition():
@@ -763,3 +771,36 @@ def test_setting_array_boundaries():
     )
     bc_data = field.get_boundary_values(0, False, bc=None)
     np.testing.assert_allclose(bc_data, np.arange(8))
+
+
+@pytest.mark.parametrize(
+    ("rank", "value", "const"),
+    [
+        (0, 2, "sin(y)"),
+        (0, 2, np.arange(4)),
+        (1, 2, np.arange(8).reshape(2, 4)),
+        (1, np.arange(8).reshape(2, 4), [1, 3]),
+    ],
+)
+def test_mixed_condition_partly_inhomogeneous(rank, value, const, rng):
+    """Test mixed conditions where only `value` or only `const` varies in space."""
+    grid = UnitGrid([3, 4])
+    data = {"type": "mixed", "value": value, "const": const}
+    bc = BCBase.from_data(grid, 0, True, data, rank=rank)
+
+    data_full = rng.random((2,) * rank + (5, 6))
+    bc.set_ghost_cells(data_full)
+
+    if isinstance(const, str):
+        const = np.sin(grid.axes_coords[1])
+    elif rank == 1 and np.ndim(const) == 1:
+        const = np.reshape(const, (2, 1))
+    if rank == 1 and np.ndim(value) == 0:
+        value = np.full((2, 1), value)
+
+    # normal derivative + value * boundary value == const
+    inner, ghost = data_full[..., -2, 1:-1], data_full[..., -1, 1:-1]
+    np.testing.assert_allclose(
+        (ghost - inner) + value * (ghost + inner) / 2 - const, 0, atol=1e-12
+    )
+    assert bc == bc.copy()
