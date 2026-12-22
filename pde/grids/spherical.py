@@ -392,14 +392,15 @@ class SphericalSymGridBase(GridBase, metaclass=ABCMeta):
             :class:`pde.grids.cartesian.CartesianGrid`: The requested grid
         """
         # pick how the grid is determined
+        r_outer = self.axes_bounds[0][1]
         if mode == "valid":
             if self.has_hole:
                 self._logger.warning("Sphere has holes, so not all points are valid")
-            bounds = self.radius / np.sqrt(self.dim)
+            bounds = r_outer / np.sqrt(self.dim)
         elif mode == "inscribed":
-            bounds = self.radius / np.sqrt(self.dim)
+            bounds = r_outer / np.sqrt(self.dim)
         elif mode == "full" or mode == "circumscribed":
-            bounds = self.radius
+            bounds = r_outer
         else:
             msg = f"Unsupported mode `{mode}`"
             raise ValueError(msg)

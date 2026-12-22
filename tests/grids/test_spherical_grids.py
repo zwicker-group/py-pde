@@ -164,3 +164,13 @@ def test_setting_boundary_conditions(grid_class):
     grid = grid_class([1, 2], 3)
     bcs = grid.get_boundary_conditions({"r-": "value", "r+": "value"})
     assert bcs[0].low != b_inner
+
+
+@pytest.mark.parametrize("grid_class", [PolarSymGrid, SphericalSymGrid])
+@pytest.mark.parametrize("mode", ["valid", "inscribed", "full", "circumscribed"])
+def test_cartesian_grid_with_hole(grid_class, mode):
+    """Test that the Cartesian grid of a grid with a hole covers the outer radius."""
+    grid = grid_class((1, 3), 8)
+    cart = grid.get_cartesian_grid(mode=mode)
+    size = 3 if mode in {"full", "circumscribed"} else 3 / np.sqrt(grid.dim)
+    np.testing.assert_allclose(cart.axes_bounds, [(-size, size)] * grid.dim)
