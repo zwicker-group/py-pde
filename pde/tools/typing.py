@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, Protocol, TypeVar, Union
 
 import numpy as np
 from numpy.typing import ArrayLike  # noqa: F401
+from scipy.sparse import sparray
 
 if TYPE_CHECKING:
     from jax import Array
@@ -43,6 +44,7 @@ type InexactArray = np.ndarray[Any, np.dtype[np.inexact]]  # real or complex arr
 # a floating number or an array of floating (no integers and no complex numbers)
 type FloatingArray = np.ndarray[Any, np.dtype[np.floating]]  # array of real numbers
 type FloatOrArray = float | np.ndarray[Any, np.dtype[np.floating]]
+type DenseOrSparse = FloatingArray | sparray  # array that could be sparse
 
 # generic array types that work for various fields or arrays
 TField = TypeVar("TField", "FieldCollection", "DataFieldBase")

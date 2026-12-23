@@ -333,7 +333,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
 
             def make_random_field() -> NumericArray:
                 """Helper function that creates a single tensor field."""
-                out = np.empty(tensor_shape + grid.shape, dtype=dtype)
+                out: NumericArray = np.empty(tensor_shape + grid.shape, dtype=dtype)
                 for idx in np.ndindex(tensor_shape):
                     out[idx] = make_scalar_field()
                 return out
@@ -975,7 +975,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         for axis in range(-len(self.grid.axes), 0):
             sigma_dx = sigma / self.grid.discretization[axis]
             mode = "wrap" if self.grid.periodic[axis] else "reflect"
-            ndimage.gaussian_filter1d(
+            ndimage.gaussian_filter1d(  # type: ignore
                 data_in, sigma=sigma_dx, axis=axis, output=data_out, mode=mode
             )
             data_in = data_out  # use this smoothed data as input for next axis
@@ -1036,7 +1036,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         # remove imaginary parts
         if self.is_complex:
             self._logger.warning("Only the absolute value of complex data is shown")
-            scalar_data = abs(scalar_data)
+            scalar_data = abs(scalar_data)  # type: ignore
 
         # extract the image data
         data = self.grid.get_image_data(scalar_data, **kwargs)
@@ -1577,16 +1577,16 @@ def _symmetrize_vmin_vmax(
         # the lower boundary should mirror the upper boundary
         if vmax == "symmetric" or vmax is None:
             vmax = np.abs(data).max()  # type: ignore
-        vmin = -vmax if vmax >= 0 else None  # type: ignore
+        vmin = -vmax if vmax >= 0 else None
 
     elif vmax == "symmetric":
         # the upper boundary should mirror the lower boundary
         if vmin is None:
             vmin = -np.abs(data).max()  # type: ignore
-        vmax = -vmin if vmin <= 0 else None  # type: ignore
+        vmax = -vmin if vmin <= 0 else None
 
     # set the values if they are numeric
-    return vmin, vmax  # type: ignore
+    return vmin, vmax
 
 
 def _prepare_vector_data(

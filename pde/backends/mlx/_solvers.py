@@ -53,9 +53,11 @@ def _to_float(value: mx.array | float) -> float:
     return float(value)
 
 
-def _time_array(t: float) -> mx.array:
+def _time_array(t: mx.array | float) -> mx.array:
     """Convert a Python time value to a scalar MLX floating-point array."""
-    return mx.array(float(t), dtype=mx.float32)
+    if isinstance(t, mx.array):
+        return t
+    return mx.array(t, dtype=mx.float32)
 
 
 def _make_post_step_hook(solver: SolverBase, state: TField) -> StepperHook:
@@ -106,9 +108,8 @@ def _make_crank_nicolson_single_step(
         state_cur: mx.array, state_t: mx.array, rate_t: mx.array, t: mx.array
     ) -> tuple[mx.array, mx.array]:
         """Perform one fixed-point iteration and return state and error."""
-        state_cn = state_t + 0.5 * dt_array * (
-            rhs_pde(state_cur, t + dt_array) + rate_t
-        )
+        rhs_tdt = rhs_pde(state_cur, t + dt_array)  # type: ignore
+        state_cn = state_t + 0.5 * dt_array * (rhs_tdt + rate_t)
         state_new = alpha * state_cur + (1.0 - alpha) * state_cn
 
         error = mx.linalg.norm(state_new - state_cur) / size
@@ -117,7 +118,7 @@ def _make_crank_nicolson_single_step(
     def crank_nicolson_step(state_data: mx.array, t: mx.array) -> mx.array:
         """Perform one Crank-Nicolson step."""
         state_t = state_data
-        rate_t = rhs_pde(state_t, t)
+        rate_t = rhs_pde(state_t, t)  # type: ignore
         state_cur = state_data
 
         for _ in range(maxiter):
@@ -153,7 +154,7 @@ def _make_fixed_stepper(solver: SolverBase, state: TField) -> MLXInnerStepperTyp
     else:
         assert isinstance(solver.backend, MLXBackend)
         with solver.backend._capture_noise_states() as noise_states:
-            single_step = solver._make_single_step_fixed_dt(state, dt)
+            single_step = solver._make_single_step_fixed_dt(state, dt)  # type: ignore
         single_step = solver.backend._compile_function_with_noise(
             single_step, noise_states
         )
@@ -213,8 +214,8 @@ def _make_adams_bashforth_stepper(
         state_cur: mx.array, state_prev: mx.array, t: mx.array
     ) -> tuple[mx.array, mx.array]:
         """Perform one explicit second-order Adams-Bashforth update."""
-        rhs_prev = rhs_pde(state_prev, t - dt_native)
-        rhs_cur = rhs_pde(state_cur, t)
+        rhs_prev = rhs_pde(state_prev, t - dt_native)  # type: ignore
+        rhs_cur = rhs_pde(state_cur, t)  # type: ignore
 
         state_new = state_cur + dt_native * (1.5 * rhs_cur - 0.5 * rhs_prev)
         return state_new, state_cur
@@ -224,12 +225,10 @@ def _make_adams_bashforth_stepper(
     ) -> tuple[mx.array, float]:
         """Advance ``state_data`` using Adams-Bashforth steps."""
         if state_prev_holder[0] is None:
-            t_start_native = _time_array(t_start)
-            state_prev_holder[0] = state_data - dt_native * rhs_pde(
-                state_data, t_start_native
-            )
+            rate = rhs_pde(state_data, _time_array(t_start))  # type: ignore
+            state_prev_holder[0] = state_data - dt_native * rate
 
-        state_prev = state_prev_holder[0]
+        state_prev: mx.array = state_prev_holder[0]  # type: ignore
         steps = max(1, round((t_end - t_start) / dt))
 
         for i in range(steps):
@@ -289,7 +288,9 @@ def _make_adaptive_stepper_general(
             dt_step = max(min(dt_opt, t_end - t), dt_min)
 
             new_state, error = single_step_error(
-                state_data, _time_array(t), _time_array(dt_step)
+                state_data,
+                _time_array(t),  # type: ignore
+                _time_array(dt_step),  # type: ignore
             )
             error_rel = _to_float(error) / tolerance
 
@@ -351,7 +352,7 @@ def _make_adaptive_stepper_euler(
         step_large = state_data + dt_step * rate
 
         step_small = state_data + 0.5 * dt_step * rate
-        rate_midpoint = rhs_pde(step_small, t + 0.5 * dt_step)
+        rate_midpoint = rhs_pde(step_small, t + 0.5 * dt_step)  # type: ignore
         step_small = step_small + 0.5 * dt_step * rate_midpoint
 
         error = mx.max(mx.abs(step_large - step_small))
@@ -365,7 +366,7 @@ def _make_adaptive_stepper_euler(
         t = float(t_start)
         steps = 0
 
-        rate = rhs_pde(state_data, _time_array(t_start))
+        rate = rhs_pde(state_data, _time_array(t_start))  # type: ignore
 
         while t < t_end:
             dt_step = max(min(dt_opt, t_end - t), dt_min)
@@ -384,7 +385,7 @@ def _make_adaptive_stepper_euler(
                     # Keep the original solver semantics: evaluate at the
                     # accepted candidate state. The time is the current value
                     # before advancing.
-                    rate = rhs_pde(step_small, _time_array(t))
+                    rate = rhs_pde(step_small, _time_array(t))  # type: ignore
                 except Exception:
                     error_rel = float("nan")
                 else:

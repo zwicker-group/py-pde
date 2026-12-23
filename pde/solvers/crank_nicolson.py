@@ -112,6 +112,6 @@ class CrankNicolsonSolver(SolverBase):
                 msg = "Crank-Nicolson step did not converge."
                 raise ConvergenceError(msg)
             nfev += n + 2
-            return state_cur
+            return state_cur  # type: ignore
 
         return crank_nicolson_step

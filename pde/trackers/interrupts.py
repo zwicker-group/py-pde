@@ -286,7 +286,7 @@ class GeometricInterrupts(InterruptsBase):
         # estimate (fractional) iteration number of current time point
         i = np.log(t_min / self.scale) / np.log(self.factor)
         # round up the fractional estimate and get associated interrupt time
-        self._t_next = self.scale * self.factor ** np.ceil(i)
+        self._t_next = float(self.scale * self.factor ** np.ceil(i))
         return self._t_next
 
 

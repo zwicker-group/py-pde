@@ -100,7 +100,7 @@ def make_gradient(
         # There is no angular dependence for a polar-symmetric scalar field.
         grad_phi = mx.zeros_like(grad_r)
 
-        return mx.stack((grad_r, grad_phi), axis=0)
+        return mx.stack([grad_r, grad_phi], axis=0)
 
     return gradient
 
@@ -195,10 +195,10 @@ def make_vector_gradient(grid: PolarSymGrid) -> MLXOperatorImplType:
         out_phiphi = arr_r[1:-1] / rs
 
         return mx.stack(
-            (
-                mx.stack((out_rr, out_rphi), axis=0),
-                mx.stack((out_phir, out_phiphi), axis=0),
-            ),
+            [
+                mx.stack([out_rr, out_rphi], axis=0),
+                mx.stack([out_phir, out_phiphi], axis=0),
+            ],
             axis=0,
         )
 
@@ -237,7 +237,7 @@ def make_tensor_divergence(grid: PolarSymGrid) -> MLXOperatorImplType:
             arr_rphi[1:-1] + arr_phir[1:-1]
         ) / rs
 
-        return mx.stack((out_r, out_phi), axis=0)
+        return mx.stack([out_r, out_phi], axis=0)
 
     return tensor_divergence
 

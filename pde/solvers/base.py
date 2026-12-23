@@ -74,7 +74,7 @@ class SolverBase:
         self,
         pde: PDEBase,
         *,
-        backend: BackendBase | str = "auto",
+        backend: BackendBase[TNativeArray] | str = "auto",
     ):
         """
         Args:
@@ -348,7 +348,7 @@ class AdaptiveSolverBase(SolverBase):
         self,
         pde: PDEBase,
         *,
-        backend: str | BackendBase = "auto",
+        backend: str | BackendBase[TNativeArray] = "auto",
         adaptive: bool = False,
         tolerance: float = 1e-4,
     ):
@@ -369,7 +369,7 @@ class AdaptiveSolverBase(SolverBase):
 
     def _make_single_step_variable_dt(
         self, state: TField
-    ) -> Callable[[NumericArray, float, float], NumericArray]:
+    ) -> Callable[[TNativeArray, float, float], TNativeArray]:
         """Return a function doing a single step with a variable time step.
 
         Args:
@@ -388,7 +388,7 @@ class AdaptiveSolverBase(SolverBase):
 
         rhs_pde = self.backend.make_pde_rhs(self.pde, state)
 
-        def single_step(state_data: NumericArray, t: float, dt: float) -> NumericArray:
+        def single_step(state_data: TNativeArray, t: float, dt: float) -> TNativeArray:
             """Basic implementation of Euler scheme."""
             return state_data + dt * rhs_pde(state_data, t)  # type: ignore
 
@@ -396,7 +396,7 @@ class AdaptiveSolverBase(SolverBase):
 
     def _make_single_step_error_estimate(
         self, state: TField
-    ) -> Callable[[NumericArray, float, float], tuple[NumericArray, float]]:
+    ) -> Callable[[TNativeArray, float, float], tuple[TNativeArray, float]]:
         """Make a helper that advances the state and estimates the local error.
 
         Args:
@@ -411,8 +411,8 @@ class AdaptiveSolverBase(SolverBase):
         single_step = self._make_single_step_variable_dt(state)
 
         def single_step_error_estimate(
-            state_data: NumericArray, t: float, dt: float
-        ) -> tuple[NumericArray, float]:
+            state_data: TNativeArray, t: float, dt: float
+        ) -> tuple[TNativeArray, float]:
             """Basic helper used to estimate the local truncation error."""
             # single step with dt
             k1 = single_step(state_data, t, dt)

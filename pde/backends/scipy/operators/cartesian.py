@@ -29,10 +29,10 @@ if TYPE_CHECKING:
 
     from ....grids.boundaries.axes import BoundariesList
     from ....tools.typing import NumericArray
-    from ..typing import ScipyOperatorImplType
+    from ..typing import ScipyLaplaceMatrix, ScipyOperatorImplType
 
 
-def _get_laplace_matrix_1d(bcs: BoundariesList) -> tuple[NumericArray, NumericArray]:
+def _get_laplace_matrix_1d(bcs: BoundariesList) -> ScipyLaplaceMatrix:
     """Get sparse matrix for Laplace operator on a 1D Cartesian grid.
 
     Args:
@@ -46,8 +46,8 @@ def _get_laplace_matrix_1d(bcs: BoundariesList) -> tuple[NumericArray, NumericAr
     from scipy import sparse
 
     dim_x = bcs.grid.shape[0]
-    matrix = sparse.dok_matrix((dim_x, dim_x))
-    vector = sparse.dok_matrix((dim_x, 1))
+    matrix = sparse.dok_array((dim_x, dim_x))
+    vector = sparse.dok_array((dim_x,))
 
     for i in range(dim_x):
         matrix[i, i] += -2
@@ -74,7 +74,7 @@ def _get_laplace_matrix_1d(bcs: BoundariesList) -> tuple[NumericArray, NumericAr
     return matrix, vector
 
 
-def _get_laplace_matrix_2d(bcs: BoundariesList) -> tuple[NumericArray, NumericArray]:
+def _get_laplace_matrix_2d(bcs: BoundariesList) -> ScipyLaplaceMatrix:
     """Get sparse matrix for Laplace operator on a 2D Cartesian grid.
 
     Args:
@@ -88,8 +88,8 @@ def _get_laplace_matrix_2d(bcs: BoundariesList) -> tuple[NumericArray, NumericAr
     from scipy import sparse
 
     dim_x, dim_y = bcs.grid.shape
-    matrix = sparse.dok_matrix((dim_x * dim_y, dim_x * dim_y))
-    vector = sparse.dok_matrix((dim_x * dim_y, 1))
+    matrix = sparse.dok_array((dim_x * dim_y, dim_x * dim_y))
+    vector = sparse.dok_array((dim_x * dim_y,))
 
     bc_x, bc_y = bcs
     scale_x, scale_y = bcs.grid.discretization**-2
@@ -143,7 +143,7 @@ def _get_laplace_matrix_2d(bcs: BoundariesList) -> tuple[NumericArray, NumericAr
     return matrix, vector
 
 
-def _get_laplace_matrix_3d(bcs: BoundariesList) -> tuple[NumericArray, NumericArray]:
+def _get_laplace_matrix_3d(bcs: BoundariesList) -> ScipyLaplaceMatrix:
     """Get sparse matrix for Laplace operator on a 3d Cartesian grid.
 
     Args:
@@ -157,8 +157,8 @@ def _get_laplace_matrix_3d(bcs: BoundariesList) -> tuple[NumericArray, NumericAr
     from scipy import sparse
 
     dim_x, dim_y, dim_z = bcs.grid.shape
-    matrix = sparse.dok_matrix((dim_x * dim_y * dim_z, dim_x * dim_y * dim_z))
-    vector = sparse.dok_matrix((dim_x * dim_y * dim_z, 1))
+    matrix = sparse.dok_array((dim_x * dim_y * dim_z, dim_x * dim_y * dim_z))
+    vector = sparse.dok_array((dim_x * dim_y * dim_z,))
 
     bc_x, bc_y, bc_z = bcs
     scale_x, scale_y, scale_z = bcs.grid.discretization**-2
@@ -230,7 +230,7 @@ def _get_laplace_matrix_3d(bcs: BoundariesList) -> tuple[NumericArray, NumericAr
     return matrix, vector
 
 
-def _get_laplace_matrix(bcs: BoundariesList) -> tuple[NumericArray, NumericArray]:
+def _get_laplace_matrix(bcs: BoundariesList) -> ScipyLaplaceMatrix:
     """Get sparse matrix for Laplace operator on a Cartesian grid.
 
     Args:

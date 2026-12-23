@@ -87,7 +87,7 @@ def make_gradient(grid: CylindricalSymGrid) -> MLXOperatorImplType:
         # The fields are independent of the azimuthal angle by definition.
         grad_phi = mx.zeros_like(grad_r)
 
-        return mx.stack((grad_r, grad_z, grad_phi), axis=0)
+        return mx.stack([grad_r, grad_z, grad_phi], axis=0)
 
     return gradient
 
@@ -217,11 +217,11 @@ def make_vector_gradient(grid: CylindricalSymGrid) -> MLXOperatorImplType:
         out_zz = (arr_z[1:-1, 2:] - arr_z[1:-1, :-2]) * scale_z
 
         return mx.stack(
-            (
-                mx.stack((out_rr, out_rz, out_rphi), axis=0),
-                mx.stack((out_zr, out_zz, out_zphi), axis=0),
-                mx.stack((out_phir, out_phiz, out_phiphi), axis=0),
-            ),
+            [
+                mx.stack([out_rr, out_rz, out_rphi], axis=0),
+                mx.stack([out_zr, out_zz, out_zphi], axis=0),
+                mx.stack([out_phir, out_phiz, out_phiphi], axis=0),
+            ],
             axis=0,
         )
 
@@ -293,7 +293,7 @@ def make_vector_laplace(grid: CylindricalSymGrid) -> MLXOperatorImplType:
             + (f_z_h - 2.0 * f_z_m + f_z_l) * s2
         )
 
-        return mx.stack((out_r, out_z, out_phi), axis=0)
+        return mx.stack([out_r, out_z, out_phi], axis=0)
 
     return vector_laplace
 
@@ -352,7 +352,7 @@ def make_tensor_divergence(grid: CylindricalSymGrid) -> MLXOperatorImplType:
             + arr_zr[1:-1, 1:-1] / rs[:, None]
         )
 
-        return mx.stack((out_r, out_z, out_phi), axis=0)
+        return mx.stack([out_r, out_z, out_phi], axis=0)
 
     return tensor_divergence
 
