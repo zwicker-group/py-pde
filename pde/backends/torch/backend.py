@@ -80,8 +80,8 @@ class TorchBackend(BackendBase[torch.Tensor]):
             name (str):
                 The name of the backend
             device (str):
-                The torch device to use. Special values are "config" (read from
-                configuration) and "auto" (use CUDA if available, otherwise CPU)
+                JAX device to use. ``"config"`` reads device from configuration.
+                ``"auto"`` uses ``"cuda"`` if GPU available, otherwise ``"cpu"``.
         """
         if config is None:
             from .config import DEFAULT_CONFIG as config

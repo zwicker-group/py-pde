@@ -19,7 +19,7 @@ from pde.tools.typing import TimeArgs
 ALL_BACKENDS = [
     "numba",
     "jax-cpu",
-    "jax-cuda",
+    "jax-gpu",
     "torch-cpu",
     "torch-mps",
     "torch-cuda",

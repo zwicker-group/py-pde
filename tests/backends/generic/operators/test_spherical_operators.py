@@ -11,13 +11,13 @@ from pde import CartesianGrid, ScalarField, SphericalSymGrid, Tensor2Field, Vect
 ALL_BACKENDS = [
     "numba",
     "jax-cpu",
-    "jax-cuda",
+    "jax-gpu",
     "torch-cpu",
     "torch-mps",
     "torch-cuda",
     "mlx",
 ]
-BACKENDS_WITHOUT_TORCH = ["numba", "jax-cpu", "jax-cuda"]
+BACKENDS_WITHOUT_TORCH = ["numba", "jax-cpu", "jax-gpu"]
 
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)

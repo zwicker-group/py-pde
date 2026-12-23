@@ -76,8 +76,8 @@ class JaxBackend(BackendBase[jax.Array]):
             name (str):
                 The name of the backend
             device (str):
-                The jax device to use. Special values are "config" (read from
-                configuration) and "auto" (use CUDA if available, otherwise CPU)
+                JAX device to use. ``"config"`` reads device from configuration.
+                ``"auto"`` uses ``"gpu"`` if available, otherwise ``"cpu"``.
         """
         if config is None:
             from .config import DEFAULT_CONFIG as config

@@ -13,7 +13,7 @@ from pde.tools.misc import module_available
 ALL_BACKENDS = [
     "numba",
     "jax-cpu",
-    "jax-cuda",
+    "jax-gpu",
     "torch-cpu",
     "torch-mps",
     "torch-cuda",

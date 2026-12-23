@@ -19,7 +19,7 @@ from pde.grids.boundaries.local import BCDataError
 ALL_COMPILED_BACKENDS = [
     "numba",
     "jax-cpu",
-    "jax-cuda",
+    "jax-gpu",
     "torch-cpu",
     "torch-mps",
     "torch-cuda",
@@ -393,7 +393,7 @@ def test_pde_user_funcs(backend, rng):
 # FIXME: torch MPS backend does not support complex numbers correctly
 @pytest.mark.parametrize(
     "backend",
-    ["numba", "jax-cpu", "jax-cuda", "torch-cpu", "torch-cuda"],
+    ["numba", "jax-cpu", "jax-gpu", "torch-cpu", "torch-cuda"],
     indirect=True,
 )
 def test_pde_complex_serial(backend, rng):

@@ -11,7 +11,7 @@ from pde import CartesianGrid, PolarSymGrid, ScalarField, Tensor2Field, VectorFi
 ALL_BACKENDS = [
     "numba",
     "jax-cpu",
-    "jax-cuda",
+    "jax-gpu",
     "torch-cpu",
     "torch-mps",
     "torch-cuda",
