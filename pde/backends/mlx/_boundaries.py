@@ -236,7 +236,7 @@ def _make_const1storder_virtual_point_evaluator(
         val_field = extract_one_coordinate(
             arr, num_axes=num_axes, axis=axis, index=index, normal=normal
         )
-        return const + factor * val_field
+        return const + factor * val_field  # type: ignore
 
     return virtual_point  # type: ignore[return-value]
 
@@ -298,21 +298,9 @@ def _make_const2ndorder_virtual_point_evaluator(
         """Evaluate the virtual point."""
         del idx, args
 
-        val1 = extract_one_coordinate(
-            arr,
-            num_axes,
-            axis=axis,
-            index=i1,
-            normal=normal,
-        )
-        val2 = extract_one_coordinate(
-            arr,
-            num_axes,
-            axis=axis,
-            index=i2,
-            normal=normal,
-        )
+        val1 = extract_one_coordinate(arr, num_axes, axis=axis, index=i1, normal=normal)
+        val2 = extract_one_coordinate(arr, num_axes, axis=axis, index=i2, normal=normal)
 
-        return value + f1 * val1 + f2 * val2
+        return value + f1 * val1 + f2 * val2  # type: ignore
 
     return virtual_point  # type: ignore[return-value]

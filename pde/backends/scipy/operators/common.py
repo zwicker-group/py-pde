@@ -55,7 +55,7 @@ def make_laplace_from_matrix(
         applying the linear operator `matrix` and the offset given by `vector`.
     """
     mat = matrix.tocsc()
-    vec = vector.toarray()[:, 0]
+    vec = vector.toarray()
 
     def laplace(arr: NumericArray, out: NumericArray | None = None) -> NumericArray:
         """Apply the laplace operator to `arr`"""
@@ -98,7 +98,7 @@ def make_general_poisson_solver(
 
     # prepare the matrix representing the operator
     mat = matrix.tocsc()
-    vec = vector.toarray()[:, 0]
+    vec = vector.toarray()
 
     def solve_poisson(arr: NumericArray, out: NumericArray) -> None:
         """Solves Poisson's equation using sparse linear algebra."""

@@ -279,7 +279,7 @@ class GridMesh:
     @property
     def shape(self) -> tuple[int, ...]:
         """tuple: the number of subgrids along each axis"""
-        return self.subgrids.shape  # type: ignore
+        return self.subgrids.shape
 
     def __len__(self) -> int:
         """Total number of subgrids."""
@@ -773,7 +773,7 @@ class GridMesh:
         """
         from mpi4py.MPI import COMM_WORLD
 
-        return COMM_WORLD.gather(data, root=0)  # type: ignore
+        return COMM_WORLD.gather(data, root=0)
 
     def scatter(self, data: list[TData] | None) -> TData:
         """Scatter a value form the main node to all nodes.
@@ -803,7 +803,7 @@ class GridMesh:
         """
         from mpi4py.MPI import COMM_WORLD
 
-        return COMM_WORLD.allgather(data)  # type: ignore
+        return COMM_WORLD.allgather(data)
 
     @plot_on_axes()
     def plot(self, ax, **kwargs) -> None:

@@ -534,7 +534,7 @@ class GridBase(metaclass=ABCMeta):
     @cached_property()
     def cell_coords(self) -> FloatingArray:
         """:class:`~numpy.ndarray`: coordinate values for all axes of each cell."""
-        return np.moveaxis(self.coordinate_arrays, 0, -1)
+        return np.moveaxis(self.coordinate_arrays, 0, -1)  # type: ignore
 
     @cached_property()
     def cell_volumes(self) -> FloatingArray:
@@ -927,7 +927,7 @@ class GridBase(metaclass=ABCMeta):
                 return coordinates
 
             # convert Cartesian coordinates to grid coordinates
-            grid_coords = self.point_from_cartesian(cartesian)
+            grid_coords: FloatingArray = self.point_from_cartesian(cartesian)
 
             if target == "grid":
                 return grid_coords
@@ -950,7 +950,7 @@ class GridBase(metaclass=ABCMeta):
             grid_coords = c_min + cells * self.discretization
 
             if target == "grid":
-                return grid_coords
+                return grid_coords  # type: ignore
             if target == "cartesian":
                 return self.point_to_cartesian(grid_coords)
 

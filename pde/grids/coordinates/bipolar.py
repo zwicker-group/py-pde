@@ -11,8 +11,6 @@ import numpy as np
 from .base import CoordinatesBase
 
 if TYPE_CHECKING:
-    from numpy.typing import ArrayLike
-
     from ...tools.typing import FloatingArray
 
 
@@ -73,9 +71,9 @@ class BipolarCoordinates(CoordinatesBase):
             ]
         )
 
-    def _volume_factor(self, points: FloatingArray) -> ArrayLike:
+    def _volume_factor(self, points: FloatingArray) -> FloatingArray:
         σ, τ = points[..., 0], points[..., 1]
-        return self.scale_parameter**2 * (np.cosh(τ) - np.cos(σ)) ** -2
+        return self.scale_parameter**2 * (np.cosh(τ) - np.cos(σ)) ** -2  # type: ignore
 
     def _scale_factors(self, points: FloatingArray) -> FloatingArray:
         σ, τ = points[..., 0], points[..., 1]

@@ -110,8 +110,7 @@ class TorchDifferentialOperator(TorchOperatorBase):
             # `arr` only contains the valid data and we need to apply boundary
             # conditions. We thus need to first obtain the full data array
             data_full: Tensor = self.set_valid(arr)
-            data_full = self.ghost_cell_setter(data_full, args=args)
-            return data_full
+            return self.ghost_cell_setter(data_full, args=args)  # type: ignore
 
         # Assume `arr` already contains the full data
         return arr

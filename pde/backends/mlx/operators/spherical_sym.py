@@ -122,7 +122,7 @@ def make_gradient(
             out_r = (arr[1:-1] - arr[:-2]) * scale_r
 
         zeros = mx.zeros_like(out_r)
-        return mx.stack((out_r, zeros, zeros), axis=0)
+        return mx.stack([out_r, zeros, zeros], axis=0)
 
     return gradient
 
@@ -290,11 +290,11 @@ def make_vector_gradient(
         zeros = mx.zeros_like(out_rr)
 
         return mx.stack(
-            (
-                mx.stack((out_rr, zeros, zeros), axis=0),
-                mx.stack((zeros, out_diag, zeros), axis=0),
-                mx.stack((zeros, zeros, out_diag), axis=0),
-            ),
+            [
+                mx.stack([out_rr, zeros, zeros], axis=0),
+                mx.stack([zeros, out_diag, zeros], axis=0),
+                mx.stack([zeros, zeros, out_diag], axis=0),
+            ],
             axis=0,
         )
 
@@ -346,7 +346,7 @@ def make_tensor_divergence(
             out_r = term_r_h - term_r_l - area_factor * arr_phiphi[1:-1]
 
             zeros = mx.zeros_like(out_r)
-            return mx.stack((out_r, zeros, zeros), axis=0)
+            return mx.stack([out_r, zeros, zeros], axis=0)
 
     else:
         scale_r = 1.0 / (2.0 * dr)
@@ -369,7 +369,7 @@ def make_tensor_divergence(
                 2.0 * arr_phir[1:-1] + arr_rphi[1:-1]
             ) / rs
 
-            return mx.stack((out_r, out_theta, out_phi), axis=0)
+            return mx.stack([out_r, out_theta, out_phi], axis=0)
 
     return tensor_divergence
 

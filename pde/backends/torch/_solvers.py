@@ -308,7 +308,7 @@ class TorchImplicitEulerStepper(TorchStepper):
         rate_t = self.rhs(state_data, t)
         reference = state_data
         if self.use_noise_variance:
-            scale = torch.sqrt(dt * self.noise_var(state_data, t) * self.inv_cell)
+            scale = torch.sqrt(dt * self.noise_var(state_data, t) * self.inv_cell)  # type: ignore
             update = (scale * self.gaussian_noise()).to(state_data.dtype)
             reference = state_data + update
         estimate = (reference + dt * rate_t).contiguous()
@@ -338,7 +338,7 @@ class TorchImplicitEulerStepper(TorchStepper):
             else:
                 msg = "Implicit Euler step did not converge."
             raise ConvergenceError(msg)
-        return updated
+        return updated  # type: ignore
 
 
 class TorchAdamsBashforthStepper(TorchStepper):

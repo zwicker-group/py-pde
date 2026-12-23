@@ -19,11 +19,10 @@ from .common import make_general_poisson_solver
 
 if TYPE_CHECKING:
     from ....grids.boundaries.axes import BoundariesList
-    from ....tools.typing import NumericArray
-    from ..typing import ScipyOperatorImplType
+    from ..typing import ScipyLaplaceMatrix, ScipyOperatorImplType
 
 
-def _get_laplace_matrix(bcs: BoundariesList) -> tuple[NumericArray, NumericArray]:
+def _get_laplace_matrix(bcs: BoundariesList) -> ScipyLaplaceMatrix:
     """Get sparse matrix for Laplace operator on a cylindrical grid.
 
     Args:
@@ -39,8 +38,8 @@ def _get_laplace_matrix(bcs: BoundariesList) -> tuple[NumericArray, NumericArray
     grid = bcs.grid
     assert isinstance(grid, CylindricalSymGrid)
     dim_r, dim_z = grid.shape
-    matrix = sparse.dok_matrix((dim_r * dim_z, dim_r * dim_z))
-    vector = sparse.dok_matrix((dim_r * dim_z, 1))
+    matrix = sparse.dok_array((dim_r * dim_z, dim_r * dim_z))
+    vector = sparse.dok_array((dim_r * dim_z,))
 
     bc_r, bc_z = bcs
     scale_r, scale_z = grid.discretization**-2

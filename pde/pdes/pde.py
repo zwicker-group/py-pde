@@ -460,7 +460,7 @@ class PDE(SDEBase):
         ops: dict[str, Callable],
         state: FieldBase,
         *,
-        backend: BackendBase,
+        backend: BackendBase[TNativeArray],
     ):
         """Compile a function determining the right hand side for one variable.
 

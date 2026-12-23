@@ -19,12 +19,11 @@ from .common import make_general_poisson_solver
 
 if TYPE_CHECKING:
     from ....grids.boundaries.axes import BoundariesList
-    from ....tools.typing import NumericArray
-    from ..typing import ScipyOperatorImplType
+    from ..typing import ScipyLaplaceMatrix, ScipyOperatorImplType
 
 
 @fill_in_docstring
-def _get_laplace_matrix(bcs: BoundariesList) -> tuple[NumericArray, NumericArray]:
+def _get_laplace_matrix(bcs: BoundariesList) -> ScipyLaplaceMatrix:
     """Get sparse matrix for laplace operator on a polar grid.
 
     Args:
@@ -47,8 +46,8 @@ def _get_laplace_matrix(bcs: BoundariesList) -> tuple[NumericArray, NumericArray
     r_min, _ = bcs.grid.axes_bounds[0]
     scale = 1 / dr**2
 
-    matrix = sparse.dok_matrix((dim_r, dim_r))
-    vector = sparse.dok_matrix((dim_r, 1))
+    matrix = sparse.dok_array((dim_r, dim_r))
+    vector = sparse.dok_array((dim_r,))
 
     for i in range(dim_r):
         matrix[i, i] += -2 * scale

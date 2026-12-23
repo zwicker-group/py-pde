@@ -79,7 +79,7 @@ from ..base import GridBase, PeriodicityError
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from ...tools.typing import NumberOrArray, NumericArray
+    from ...tools.typing import FloatOrArray, NumberOrArray, NumericArray
     from .._mesh import GridMesh
 
 _logger = logging.getLogger(__name__)
@@ -968,7 +968,7 @@ class ExpressionBC(BCBase):
             raise BCDataError(msg) from err
 
     @property
-    def _test_values(self) -> tuple[float, ...]:
+    def _test_values(self) -> tuple[FloatOrArray, ...]:
         """tuple: suitable values with which the user expression can be tested"""
         test_values = [
             np.zeros((self.grid.dim,) * self.rank),

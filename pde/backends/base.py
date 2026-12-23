@@ -233,7 +233,7 @@ class BackendBase[TNativeArray]:
             :class:`~numpy.ndarray`: The result as a numpy array
         """
         values_native = [self.numpy_to_native(value) for value in values]
-        res_native = func(*values_native, **kwargs)
+        res_native: NumericArray = func(*values_native, **kwargs)
         return self.native_to_numpy(res_native)
 
     def _apply_operator(
@@ -395,7 +395,7 @@ class BackendBase[TNativeArray]:
         msg = f"Valid data setter not defined for backend {self.name}"
         raise NotImplementedError(msg)
 
-    def make_ghost_cell_setter(self, bcs: BoundariesBase) -> GhostCellSetter:  # type: ignore
+    def make_ghost_cell_setter(self, bcs: BoundariesBase) -> GhostCellSetter:
         """Return function that sets the ghost cells on a full array.
 
         Args:
@@ -411,7 +411,7 @@ class BackendBase[TNativeArray]:
         msg = f"Ghost cell setter not defined for backend {self.name}"
         raise NotImplementedError(msg)
 
-    def make_full_data_setter(self, bcs: BoundariesBase) -> DataSetter:  # type: ignore
+    def make_full_data_setter(self, bcs: BoundariesBase) -> DataSetter:
         """Create a function to set the valid part of a full data array.
 
         Args:

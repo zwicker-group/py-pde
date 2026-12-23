@@ -159,7 +159,7 @@ class MLXBackend(BackendBase[mx.array]):
         dtype = np.dtype(dtype)
 
         try:
-            return self._dtype_map[dtype]
+            return self._dtype_map[dtype]  # type: ignore
         except KeyError as err:
             msg = f"Unsupported MLX dtype {dtype}"
             raise TypeError(msg) from err
@@ -302,7 +302,7 @@ class MLXBackend(BackendBase[mx.array]):
             data_valid = data_full[valid_slices]
 
             # Construct the index passed to the virtual-point evaluator.
-            index = [slice(None)] * num_axes
+            index: list[slice | int] = [slice(None)] * num_axes
             index[axis] = np_idx
 
             value = vp_value(data_valid, tuple(index), args=args)
@@ -710,7 +710,9 @@ class MLXBackend(BackendBase[mx.array]):
 
         if isinstance(expression._sympy_expr, sympy.Array):
             return self._make_expression_array(
-                expression, single_arg=single_arg, user_funcs=user_funcs
+                expression,  # type: ignore
+                single_arg=single_arg,
+                user_funcs=user_funcs,
             )
 
         # Collect user functions, with explicitly supplied functions taking
@@ -805,10 +807,10 @@ class MLXBackend(BackendBase[mx.array]):
         ) -> mx.array:
             """Evaluate all components and assemble the tensor expression."""
             if rank == 0:
-                return mx.asarray(funcs[()](args))
+                return mx.asarray(funcs[()](args))  # type: ignore
 
             # cast all entries of the expression into the same shape
-            values = [mx.asarray(funcs[index](args)) for index in np.ndindex(*shape)]
+            values = [mx.asarray(funcs[index](args)) for index in np.ndindex(*shape)]  # type: ignore
             if isinstance(args, tuple):
                 input_shapes = [getattr(arg, "shape", ()) for arg in args]
             else:
@@ -834,7 +836,7 @@ class MLXBackend(BackendBase[mx.array]):
             result = expression_array
         else:
 
-            def result(*args: mx.array) -> mx.array:
+            def result(*args: mx.array) -> mx.array:  # type: ignore
                 return expression_array(args)
 
         return self.compile_function(result)

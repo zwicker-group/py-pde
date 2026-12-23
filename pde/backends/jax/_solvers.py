@@ -11,6 +11,7 @@ import jax
 import jax.numpy as jnp
 from jax import Array
 
+from ... import SDEBase
 from ...solvers import (
     AdamsBashforthSolver,
     CrankNicolsonSolver,
@@ -162,6 +163,7 @@ def _make_implicit_single_step(
     solver.info["stochastic"] = solver.pde.is_sde
 
     if solver.pde.is_sde and solver.pde.use_noise_variance:
+        assert isinstance(solver.pde, SDEBase)
         stochastic_pde = solver.pde
         noise_var = stochastic_pde.make_noise_variance(
             state, backend=backend, ret_diff=False
@@ -171,7 +173,7 @@ def _make_implicit_single_step(
 
         def reference_state(state_t: Array, t: float) -> Array:
             scale = jnp.sqrt(dt * noise_var(state_t, t) * inv_cell)
-            return state_t + (scale * gaussian_noise()).astype(state_t.dtype)
+            return state_t + (scale * gaussian_noise()).astype(state_t.dtype)  # type: ignore
 
     else:
 
@@ -364,13 +366,13 @@ def _make_adaptive_stepper_general(
             # use a smaller (but not too small) time step if close to t_end
             dt_step = max(min(dt_opt, t_end - t), dt_min)
 
-            new_state, error = single_step_error(state_data, t, dt_step)  # type: ignore
+            new_state, error = single_step_error(state_data, t, dt_step)
             error_rel = float(error) / tolerance
 
             if error_rel <= 1:
                 steps += 1
                 t += dt_step
-                state_data = new_state  # type: ignore
+                state_data = new_state
                 state_data, solver.info["post_step_data"] = post_step_hook(
                     state_data, t, solver.info["post_step_data"]
                 )
