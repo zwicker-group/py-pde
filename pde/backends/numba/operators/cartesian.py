@@ -108,10 +108,7 @@ def _make_laplace_numba_1d(
 
 
 def _make_laplace_numba_2d(
-    grid: CartesianGrid,
-    *,
-    backend: NumbaBackend,
-    corner_weight: float | None = None,
+    grid: CartesianGrid, *, backend: NumbaBackend, corner_weight: float | None = None
 ) -> NumbaOperatorImplType:
     """Make a 2D Laplace operator using numba compilation.
 
@@ -231,7 +228,7 @@ def _make_laplace_numba_3d(
 
 
 def _make_laplace_numba_spectral_1d(
-    grid: CartesianGrid, *, backend: NumbaBackend | None = None
+    grid: CartesianGrid, *, backend: NumbaBackend
 ) -> NumbaOperatorImplType:
     """Make a 1D spectral Laplace operator using numba compilation.
 
@@ -244,8 +241,6 @@ def _make_laplace_numba_spectral_1d(
     Returns:
         A function that can be applied to an array of values
     """
-    if backend is None:
-        backend = get_backend("numba")  # type: ignore
     from scipy import fft
 
     assert module_available("rocket_fft")
@@ -281,7 +276,7 @@ def _make_laplace_numba_spectral_1d(
 
 
 def _make_laplace_numba_spectral_2d(
-    grid: CartesianGrid, *, backend: NumbaBackend | None = None
+    grid: CartesianGrid, *, backend: NumbaBackend
 ) -> NumbaOperatorImplType:
     """Make a 2D spectral Laplace operator using numba compilation.
 
@@ -294,8 +289,6 @@ def _make_laplace_numba_spectral_2d(
     Returns:
         A function that can be applied to an array of values
     """
-    if backend is None:
-        backend = get_backend("numba")  # type: ignore
     from scipy import fft
 
     assert module_available("rocket_fft")
@@ -386,20 +379,20 @@ def make_laplace(
 
 def _make_gradient_numba_1d(
     grid: CartesianGrid,
-    method: Literal["central", "forward", "backward"] = "central",
     *,
     backend: NumbaBackend | None = None,
+    method: Literal["central", "forward", "backward"] = "central",
 ) -> NumbaOperatorImplType:
     """Make a 1D gradient operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
             The grid for which the operator is created
+        backend (:class:`~pde.backends.numba.backend.NumbaBackend`):
+            References to the backend to read configuration details
         method (str):
             The method for calculating the derivative. Possible values are 'central',
             'forward', and 'backward'.
-        backend (:class:`~pde.backends.numba.backend.NumbaBackend`):
-            References to the backend to read configuration details
 
     Returns:
         A function that can be applied to an array of values
@@ -429,20 +422,20 @@ def _make_gradient_numba_1d(
 
 def _make_gradient_numba_2d(
     grid: CartesianGrid,
-    method: Literal["central", "forward", "backward"] = "central",
     *,
     backend: NumbaBackend,
+    method: Literal["central", "forward", "backward"] = "central",
 ) -> NumbaOperatorImplType:
     """Make a 2D gradient operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
             The grid for which the operator is created
+        backend (:class:`~pde.backends.numba.backend.NumbaBackend`):
+            References to the backend to read configuration details
         method (str):
             The method for calculating the derivative. Possible values are 'central',
             'forward', and 'backward'.
-        backend (:class:`~pde.backends.numba.backend.NumbaBackend`):
-            References to the backend to read configuration details
 
     Returns:
         A function that can be applied to an array of values
@@ -479,20 +472,20 @@ def _make_gradient_numba_2d(
 
 def _make_gradient_numba_3d(
     grid: CartesianGrid,
-    method: Literal["central", "forward", "backward"] = "central",
     *,
     backend: NumbaBackend,
+    method: Literal["central", "forward", "backward"] = "central",
 ) -> NumbaOperatorImplType:
     """Make a 3d gradient operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
             The grid for which the operator is created
+        backend (:class:`~pde.backends.numba.backend.NumbaBackend`):
+            References to the backend to read configuration details
         method (str):
             The method for calculating the derivative. Possible values are 'central',
             'forward', and 'backward'.
-        backend (:class:`~pde.backends.numba.backend.NumbaBackend`):
-            References to the backend to read configuration details
 
     Returns:
         A function that can be applied to an array of values
@@ -589,7 +582,7 @@ def make_gradient(
 
 
 def _make_gradient_squared_numba_1d(
-    grid: CartesianGrid, central: bool = True, *, backend: NumbaBackend | None = None
+    grid: CartesianGrid, central: bool = True, *, backend: NumbaBackend
 ) -> NumbaOperatorImplType:
     """Make a 1D squared gradient operator using numba compilation.
 
@@ -607,8 +600,6 @@ def _make_gradient_squared_numba_1d(
     Returns:
         A function that can be applied to an array of values
     """
-    if backend is None:
-        backend = get_backend("numba")  # type: ignore
     dim_x = grid.shape[0]
 
     if central:
@@ -812,26 +803,24 @@ def make_gradient_squared(
 
 def _make_divergence_numba_1d(
     grid: CartesianGrid,
-    method: Literal["central", "forward", "backward"] = "central",
     *,
-    backend: NumbaBackend | None = None,
+    backend: NumbaBackend,
+    method: Literal["central", "forward", "backward"] = "central",
 ) -> NumbaOperatorImplType:
     """Make a 1D divergence operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
             The grid for which the operator is created
+        backend (:class:`~pde.backends.numba.backend.NumbaBackend`):
+            References to the backend to read configuration details
         method (str):
             The method for calculating the derivative. Possible values are 'central',
             'forward', and 'backward'.
-        backend (:class:`~pde.backends.numba.backend.NumbaBackend`):
-            References to the backend to read configuration details
 
     Returns:
         A function that can be applied to an array of values
     """
-    if backend is None:
-        backend = get_backend("numba")  # type: ignore
     if method not in {"central", "forward", "backward"}:
         msg = f"Unknown derivative type `{method}`"
         raise ValueError(msg)
@@ -854,20 +843,20 @@ def _make_divergence_numba_1d(
 
 def _make_divergence_numba_2d(
     grid: CartesianGrid,
-    method: Literal["central", "forward", "backward"] = "central",
     *,
     backend: NumbaBackend,
+    method: Literal["central", "forward", "backward"] = "central",
 ) -> NumbaOperatorImplType:
     """Make a 2D divergence operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
             The grid for which the operator is created
+        backend (:class:`~pde.backends.numba.backend.NumbaBackend`):
+            References to the backend to read configuration details
         method (str):
             The method for calculating the derivative. Possible values are 'central',
             'forward', and 'backward'.
-        backend (:class:`~pde.backends.numba.backend.NumbaBackend`):
-            References to the backend to read configuration details
 
     Returns:
         A function that can be applied to an array of values
@@ -905,20 +894,20 @@ def _make_divergence_numba_2d(
 
 def _make_divergence_numba_3d(
     grid: CartesianGrid,
-    method: Literal["central", "forward", "backward"] = "central",
     *,
     backend: NumbaBackend,
+    method: Literal["central", "forward", "backward"] = "central",
 ) -> NumbaOperatorImplType:
     """Make a 3d divergence operator using numba compilation.
 
     Args:
         grid (:class:`~pde.grids.cartesian.CartesianGrid`):
             The grid for which the operator is created
+        backend (:class:`~pde.backends.numba.backend.NumbaBackend`):
+            References to the backend to read configuration details
         method (str):
             The method for calculating the derivative. Possible values are 'central',
             'forward', and 'backward'.
-        backend (:class:`~pde.backends.numba.backend.NumbaBackend`):
-            References to the backend to read configuration details
 
     Returns:
         A function that can be applied to an array of values

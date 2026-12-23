@@ -10,8 +10,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-from pde import config
-from pde.backends import BackendBase, backend_registry, get_backend
+from pde import config as pde_config
+from pde.backends import backend_registry, get_backend
 from pde.backends.numba.utils import random_seed
 from pde.tools.misc import module_available
 
@@ -21,7 +21,7 @@ plt.switch_backend("agg")
 _logger = logging.getLogger(__name__)
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="session", autouse=True)
 def create_clean_session():
     """Run some initial commands."""
     if module_available("torch"):
@@ -61,36 +61,6 @@ def init_random_number_generators():
     return np.random.default_rng(0)
 
 
-# try registering specific torch backends for various devices
-if module_available("torch"):
-    from pde.backends.torch import TorchBackend
-
-    # TODO: Test mps device once torch-mps works well again
-    for device in ["cpu", "cuda", "mps"]:
-        try:
-            backend: BackendBase = TorchBackend(
-                config["backend"]["torch"].copy(), name=f"torch-{device}", device=device
-            )
-        except RuntimeError:
-            _logger.info("Torch device `%s` is unavailable", device)
-        else:
-            backend_registry.register_backend(backend)
-
-# try registering specific jax backends for various devices
-if module_available("jax"):
-    from pde.backends.jax import JaxBackend
-
-    for device in ["cpu", "cuda"]:
-        try:
-            backend = JaxBackend(
-                config["backend"]["jax"].copy(), name=f"jax-{device}", device=device
-            )
-        except RuntimeError:
-            _logger.info("Jax device `%s` is unavailable", device)
-        else:
-            backend_registry.register_backend(backend)
-
-
 @pytest.fixture
 def backend(request):
     """Fixture that sets up the backend.
@@ -99,11 +69,11 @@ def backend(request):
     sure that backends are available. If they are not, the respective test is skipped
     automatically.
     """
-    if request.param == "numba":
+    if request.param.startswith("numba"):
         # the numba backend
         if not module_available("numba"):
             pytest.skip("`numba` is not available")
-        backend = get_backend("numba")
+        backend = get_backend(request.param)
 
     elif request.param.startswith("jax"):
         # a jax backend, which might possibly include a device
@@ -145,10 +115,49 @@ def backend(request):
 
 
 def pytest_configure(config):
-    """Add markers to the configuration."""
+    """Initialize the test session.
+
+    This function adds markers to the configuration and it registers specific backends.
+    """
+    reporter = config.pluginmanager.get_plugin("terminalreporter")
     config.addinivalue_line("markers", "interactive: test is interactive")
     config.addinivalue_line("markers", "multiprocessing: test requires multiprocessing")
     config.addinivalue_line("markers", "slow: test runs slowly")
+
+    # try registering specific Torch backends for various devices
+    if module_available("torch"):
+        from pde.backends.torch import TorchBackend
+
+        for device in ["cpu", "cuda", "mps"]:
+            try:
+                backend = TorchBackend(
+                    pde_config["backend"]["torch"].copy(),
+                    name=f"torch-{device}",
+                    device=device,
+                )
+            except RuntimeError:
+                if reporter is not None:
+                    reporter.write_line(f"Torch device `{device}` is unavailable")
+            else:
+                backend_registry.register_backend(backend)
+
+    # try registering specific Jax backends for various devices
+    if module_available("jax"):
+        from pde.backends.jax import JaxBackend
+
+        for device in ["cpu", "gpu"]:
+            try:
+                backend = JaxBackend(
+                    pde_config["backend"]["jax"].copy(),
+                    name=f"jax-{device}",
+                    device=device,
+                )
+            except RuntimeError:
+                if reporter is not None:
+                    reporter.write_line(f"Jax device `{device}` is unavailable")
+                # _logger.info("Jax device `%s` is unavailable", device)
+            else:
+                backend_registry.register_backend(backend)
 
 
 def pytest_addoption(parser):

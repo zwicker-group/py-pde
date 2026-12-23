@@ -13,7 +13,7 @@ from pde import ScalarField, UnitGrid
 ALL_BACKENDS_NO_MLX = [
     "numba",
     "jax-cpu",
-    "jax-cuda",
+    "jax-gpu",
     "torch-cpu",
     "torch-mps",
     "torch-cuda",

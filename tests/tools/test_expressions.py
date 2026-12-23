@@ -22,7 +22,7 @@ from pde.tools.expressions import (
 ALL_BACKENDS_NO_NUMBA = [
     "numpy",
     "jax-cpu",
-    "jax-cuda",
+    "jax-gpu",
     "torch-cpu",
     "torch-mps",
     "torch-cuda",
@@ -261,7 +261,7 @@ def test_tensor_expression():
     assert e is not e2
 
 
-@pytest.mark.parametrize("backend", ["numba", "jax-cpu", "jax-cuda"], indirect=True)
+@pytest.mark.parametrize("backend", ["numba", "jax-cpu", "jax-gpu"], indirect=True)
 def test_tensor_expression_compiled(backend):
     """Test TensorExpression with compilation"""
     nx = backend.__array_namespace__()

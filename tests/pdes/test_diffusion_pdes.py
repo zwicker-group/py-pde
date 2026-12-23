@@ -21,7 +21,7 @@ ALL_BACKENDS = [
     "numpy",
     "numba",
     "jax-cpu",
-    "jax-cuda",
+    "jax-gpu",
     "torch-cpu",
     "torch-mps",
     "torch-cuda",
