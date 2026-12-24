@@ -117,43 +117,48 @@ class TorchConstBC1stOrderBoundary(TorchOperatorBase):
             data_full[..., self.i_write] = self.const + self.factor * val_field
 
         elif num_axes == 2:
+            # only the virtual points next to valid cells are set, since the values of
+            # inhomogeneous conditions do not cover the corners of the full data
             if axis == 0:
                 if normal:
-                    val_field = data_full[..., axis, self.i_read, :]
+                    val_field = data_full[..., axis, self.i_read, 1:-1]
                 else:
-                    val_field = data_full[..., self.i_read, :]
-                data_full[..., self.i_write, :] = self.const + self.factor * val_field
+                    val_field = data_full[..., self.i_read, 1:-1]
+                virtual_point = self.const + self.factor * val_field
+                data_full[..., self.i_write, 1:-1] = virtual_point
 
             elif axis == 1:
                 if normal:
-                    val_field = data_full[..., axis, :, self.i_read]
+                    val_field = data_full[..., axis, 1:-1, self.i_read]
                 else:
-                    val_field = data_full[..., self.i_read]
-                data_full[..., self.i_write] = self.const + self.factor * val_field
+                    val_field = data_full[..., 1:-1, self.i_read]
+                virtual_point = self.const + self.factor * val_field
+                data_full[..., 1:-1, self.i_write] = virtual_point
 
         elif num_axes == 3:
             if axis == 0:
                 if normal:
-                    val_field = data_full[..., axis, self.i_read, :, :]
+                    val_field = data_full[..., axis, self.i_read, 1:-1, 1:-1]
                 else:
-                    val_field = data_full[..., self.i_read, :, :]
-                data_full[..., self.i_write, :, :] = (
-                    self.const + self.factor * val_field
-                )
+                    val_field = data_full[..., self.i_read, 1:-1, 1:-1]
+                virtual_point = self.const + self.factor * val_field
+                data_full[..., self.i_write, 1:-1, 1:-1] = virtual_point
 
             elif axis == 1:
                 if normal:
-                    val_field = data_full[..., axis, :, self.i_read, :]
+                    val_field = data_full[..., axis, 1:-1, self.i_read, 1:-1]
                 else:
-                    val_field = data_full[..., self.i_read, :]
-                data_full[..., self.i_write, :] = self.const + self.factor * val_field
+                    val_field = data_full[..., 1:-1, self.i_read, 1:-1]
+                virtual_point = self.const + self.factor * val_field
+                data_full[..., 1:-1, self.i_write, 1:-1] = virtual_point
 
             elif axis == 2:
                 if normal:
-                    val_field = data_full[..., axis, :, :, self.i_read]
+                    val_field = data_full[..., axis, 1:-1, 1:-1, self.i_read]
                 else:
-                    val_field = data_full[..., self.i_read]
-                data_full[..., self.i_write] = self.const + self.factor * val_field
+                    val_field = data_full[..., 1:-1, 1:-1, self.i_read]
+                virtual_point = self.const + self.factor * val_field
+                data_full[..., 1:-1, 1:-1, self.i_write] = virtual_point
 
         else:
             raise NotImplementedError
