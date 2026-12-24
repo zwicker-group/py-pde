@@ -93,6 +93,12 @@ def test_cuboid_fractional_size():
     np.testing.assert_array_equal(c.size, [0.5, 2.5])
     np.testing.assert_array_equal(c.corners[1], [0.5, 2.5])
 
+    # setting the pos of an existing cuboid
+    c = Cuboid([0, 0], [1, 1])
+    c.pos = [0.5, 2.5]
+    np.testing.assert_array_equal(c.size, [1.0, 1.0])
+    np.testing.assert_array_equal(c.pos, [0.5, 2.5])
+
     c = Cuboid([0, 0], [1.5, 1.5], mutable=False)
     assert not c.pos.flags.writeable
     assert not c.size.flags.writeable

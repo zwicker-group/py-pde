@@ -38,7 +38,7 @@ class Cuboid:
         """
         self._mutable = mutable
         # set position and adjust mutable status later
-        self.pos = np.array(pos, copy=True)
+        self.pos = np.array(pos, dtype=float, copy=True)
         self.size = size  # implicitly sets correct shape
         self.pos.flags.writeable = self.mutable
 
@@ -48,14 +48,7 @@ class Cuboid:
 
     @size.setter
     def size(self, value: FloatOrArray):
-        value = np.asarray(value)
-        dtype = np.result_type(self.pos, value)
-        if dtype != self.pos.dtype:
-            # e.g., integer positions combined with a fractional size
-            writeable = self.pos.flags.writeable
-            self.pos = self.pos.astype(dtype)
-            self.pos.flags.writeable = writeable
-        self._size = np.array(value, dtype)  # make copy
+        self._size = np.array(value, dtype=float, copy=True)
         if self.pos.shape != self._size.shape:
             msg = (
                 f"Size vector (dim={len(self._size)}) must have the same "
