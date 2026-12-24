@@ -48,7 +48,14 @@ class Cuboid:
 
     @size.setter
     def size(self, value: FloatOrArray):
-        self._size = np.array(value, self.pos.dtype)  # make copy
+        value = np.asarray(value)
+        dtype = np.result_type(self.pos, value)
+        if dtype != self.pos.dtype:
+            # e.g., integer positions combined with a fractional size
+            writeable = self.pos.flags.writeable
+            self.pos = self.pos.astype(dtype)
+            self.pos.flags.writeable = writeable
+        self._size = np.array(value, dtype)  # make copy
         if self.pos.shape != self._size.shape:
             msg = (
                 f"Size vector (dim={len(self._size)}) must have the same "

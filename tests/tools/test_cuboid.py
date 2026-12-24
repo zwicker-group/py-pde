@@ -71,6 +71,35 @@ def test_cuboid_2d():
     assert c.surface_area == 0
 
 
+def test_cuboid_fractional_size():
+    """Test cuboids with integer positions and a fractional size."""
+    c = Cuboid([0, 0], [0.5, 1.5])
+    np.testing.assert_array_equal(c.pos, [0, 0])
+    np.testing.assert_array_equal(c.size, [0.5, 1.5])
+    assert c.volume == pytest.approx(0.75)
+
+    c = Cuboid.from_points([0, 0], [1.5, 2.5])
+    np.testing.assert_array_equal(c.size, [1.5, 2.5])
+    assert c == Cuboid.from_points([1.5, 2.5], [0, 0])
+
+    # negative fractional sizes move the position
+    c = Cuboid([1, 1], [-0.5, 0.5])
+    np.testing.assert_array_equal(c.pos, [0.5, 1])
+    np.testing.assert_array_equal(c.size, [0.5, 0.5])
+
+    # setting the size of an existing cuboid
+    c = Cuboid([0, 0], [1, 1])
+    c.size = [0.5, 2.5]
+    np.testing.assert_array_equal(c.size, [0.5, 2.5])
+    np.testing.assert_array_equal(c.corners[1], [0.5, 2.5])
+
+    c = Cuboid([0, 0], [1.5, 1.5], mutable=False)
+    assert not c.pos.flags.writeable
+    assert not c.size.flags.writeable
+    with pytest.raises(ValueError):
+        c.size = [2.5, 2.5]
+
+
 def test_cuboid_add():
     """Test adding two cuboids."""
     assert Cuboid([1], [2]) + Cuboid([1], [2]) == Cuboid([1], [2])
