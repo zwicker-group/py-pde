@@ -111,3 +111,12 @@ def test_cylindrical_grid_serialization(radius):
     for restored in [grid.copy(), GridBase.from_state(grid.state_serialized)]:
         assert restored == grid
         assert restored.volume == pytest.approx(grid.volume)
+
+
+def test_cylindrical_mirror_points():
+    """Test that mirror points are shifted along the z-axis."""
+    grid = CylindricalSymGrid(2, (0, 3), (2, 2), periodic_z=True)
+    ps = list(grid.iter_mirror_points([1, 2, 1]))
+    np.testing.assert_allclose(ps, [[1, 2, -2], [1, 2, 4]])
+    ps = list(grid.iter_mirror_points([1, 2, 1], with_self=True))
+    np.testing.assert_allclose(ps, [[1, 2, 1], [1, 2, -2], [1, 2, 4]])
