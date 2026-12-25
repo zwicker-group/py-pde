@@ -120,6 +120,22 @@ def test_interrupt_geometric(rng):
         parse_interrupt("geometric(1,zero)")
 
 
+@pytest.mark.parametrize(
+    ("interrupt", "expected"),
+    [
+        (LogarithmicInterrupts(dt_initial=1, factor=2), [0, 1, 3, 7]),
+        (GeometricInterrupts(scale=1, factor=2), [1, 2, 4, 8]),
+    ],
+)
+def test_interrupt_reinitialize(interrupt, expected):
+    """Test that interrupts start over when they are initialized again."""
+    for _ in range(2):
+        times = [interrupt.initialize(0)]
+        for _ in range(3):
+            times.append(interrupt.next(times[-1]))
+        np.testing.assert_allclose(times, expected)
+
+
 def test_interrupt_realtime():
     """Test the RealtimeInterrupts class."""
     for ival in [RealtimeInterrupts("0:01"), parse_interrupt("0:01")]:
