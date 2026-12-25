@@ -368,9 +368,9 @@ def parse_interrupt(data: InterruptData) -> InterruptsBase:
         # is already the correct class
         return data
 
-    if isinstance(data, (int, float)):
+    if isinstance(data, (int, float, np.integer, np.floating)):
         # is a number, so we assume a constant interrupt of that duration
-        return ConstantInterrupts(data)
+        return ConstantInterrupts(float(data))
 
     if isinstance(data, str):
         # a string is either a special geometric sequence of a time duration
