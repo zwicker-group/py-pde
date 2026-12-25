@@ -575,11 +575,14 @@ class MovieStorage(StorageBase):
         """:class:`~numpy.ndarray`: The actual data for all times."""
         it = self._iter_data()  # get the iterator of all data
         first_frame = next(it)  # get the first frame to obtain necessary information
+        assert self._field is not None
+        # frames store all components along one axis and always have two space axes
+        shape = self._field.data.shape
         # allocate memory for all data
-        data = np.empty((len(self), *first_frame.shape), dtype=first_frame.dtype)
-        data[0] = first_frame  # set the first frame
+        data = np.empty((len(self), *shape), dtype=first_frame.dtype)
+        data[0] = first_frame.reshape(shape)  # set the first frame
         for i, frame_data in enumerate(it, 1):  # set all subsequent frames
-            data[i] = frame_data
+            data[i] = frame_data.reshape(shape)
         return data
 
     def _frame_to_array(self, video_frame: Any) -> NumericArray:
