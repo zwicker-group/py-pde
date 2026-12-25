@@ -329,6 +329,7 @@ def test_extract_preallocated_storage(max_length, compression, tmp_path):
             np.testing.assert_array_equal(storage[0].data, expected[0].data)
 
 
+@pytest.mark.skipif(not module_available("h5py"), reason="requires `h5py` module")
 @pytest.mark.parametrize("keep_opened", [True, False])
 def test_times_of_preallocated_storage(keep_opened, tmp_path):
     """Times of a partially filled, preallocated storage."""
