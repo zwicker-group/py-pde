@@ -6,7 +6,15 @@ import numpy as np
 import pytest
 
 from fixtures.fields import GRIDS
-from pde import FieldCollection, ScalarField, Tensor2Field, UnitGrid, VectorField
+from pde import (
+    CylindricalSymGrid,
+    FieldCollection,
+    PolarSymGrid,
+    ScalarField,
+    Tensor2Field,
+    UnitGrid,
+    VectorField,
+)
 from pde.fields.base import FieldBase
 from pde.tools.misc import module_available
 
@@ -328,6 +336,31 @@ def test_from_data(rng):
     )
     assert f3.labels == ["c", "d"]
     np.testing.assert_allclose(f1.data, f2.data)
+
+
+@pytest.mark.parametrize("with_ghost_cells", [True, False])
+@pytest.mark.parametrize("factor", [1, 1 + 2j])
+@pytest.mark.parametrize(
+    "grid",
+    [UnitGrid([3]), PolarSymGrid(2, 3), CylindricalSymGrid(2, [0, 2], [3, 4])],
+)
+def test_from_data_grids(grid, factor, with_ghost_cells, rng):
+    """Test that from_data restores real and complex collections on all grids."""
+    fields = [
+        ScalarField.random_uniform(grid, rng=rng),
+        VectorField.random_uniform(grid, rng=rng),
+        Tensor2Field.random_uniform(grid, rng=rng),
+    ]
+    collection = factor * FieldCollection(fields)
+    data = collection._data_full if with_ghost_cells else collection.data
+    result = FieldCollection.from_data(
+        [f.__class__ for f in fields],
+        grid,
+        data,
+        with_ghost_cells=with_ghost_cells,
+    )
+    assert result.dtype == collection.dtype
+    np.testing.assert_allclose(result.data, collection.data)
 
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64, np.complex64, np.complex128])
