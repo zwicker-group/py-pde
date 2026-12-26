@@ -305,6 +305,7 @@ def test_extract_preallocated_storage(max_length, compression, tmp_path):
 
     with FileStorage(path, write_mode="readonly") as storage:
         assert len(storage) == 3
+        np.testing.assert_array_equal(storage.times, [1, 2, 3])
         for t_range, indices in [
             (None, [0, 1, 2]),
             (2, [0, 1]),
@@ -326,3 +327,18 @@ def test_extract_preallocated_storage(max_length, compression, tmp_path):
                 np.testing.assert_array_equal(frame.data, reference[field_index].data)
             extracted.data[0][...] = -1
             np.testing.assert_array_equal(storage[0].data, expected[0].data)
+
+
+@pytest.mark.skipif(not module_available("h5py"), reason="requires `h5py` module")
+@pytest.mark.parametrize("keep_opened", [True, False])
+def test_times_of_preallocated_storage(keep_opened, tmp_path):
+    """Times of a partially filled, preallocated storage."""
+    field = ScalarField(UnitGrid([4]))
+    path = tmp_path / "preallocated.hdf5"
+    writer = FileStorage(path, max_length=5, keep_opened=keep_opened)
+    writer.start_writing(field)
+    for _ in range(3):
+        writer.append(field)  # time points are chosen automatically
+    np.testing.assert_array_equal(writer.times, [0, 1, 2])
+    writer.end_writing()
+    np.testing.assert_array_equal(writer.times, [0, 1, 2])

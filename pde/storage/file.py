@@ -310,6 +310,8 @@ class FileStorage(StorageBase):
     def times(self):
         """:class:`~numpy.ndarray`: The times at which data is available."""
         self._open("reading")
+        if self._data_length is not None and self._data_length < len(self._times):
+            return self._times[: self._data_length]  # exclude preallocated entries
         return self._times
 
     @property
