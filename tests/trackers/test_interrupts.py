@@ -213,3 +213,19 @@ def test_fixed_interrupt_accuracy():
     )
 
     np.testing.assert_allclose(storage.times, t_storage)
+
+
+@pytest.mark.parametrize(
+    ("interrupt", "times"),
+    [
+        (LogarithmicInterrupts(1, factor=2), [0, 1, 3, 7]),
+        (GeometricInterrupts(1, factor=2), [1, 2, 4, 8]),
+    ],
+)
+def test_interrupt_reinitialize(interrupt, times):
+    """Test that initializing interrupts again restarts their sequence."""
+    for _ in range(2):
+        t = interrupt.initialize(0)
+        for expected in times:
+            assert t == pytest.approx(expected)
+            t = interrupt.next(t)
