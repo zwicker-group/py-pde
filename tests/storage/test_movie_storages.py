@@ -269,3 +269,24 @@ def test_unequal_spaced_times(tmp_path, caplog):
 
     reader = MovieStorage(path, write_mode="reading")
     np.testing.assert_allclose(reader.times, [0, 1, 2], atol=0.01)
+
+
+@pytest.mark.skipif(not module_available("av"), reason="requires `av`")
+@pytest.mark.parametrize("dim", [1, 2])
+@pytest.mark.parametrize("field_cls", [pde.ScalarField, pde.VectorField])
+def test_movie_data_shape(dim, field_cls, tmp_path, rng):
+    """Test that the data of movie storages has the same shape as that of others."""
+    grid = pde.UnitGrid([8, 6][:dim])
+    field = field_cls.random_uniform(grid, rng=rng)
+    path = tmp_path / "test_movie_data_shape.avi"
+    writer = MovieStorage(path)
+    writer.start_writing(field)
+    writer.append(field, 0)
+    writer.append(field, 1)
+    writer.end_writing()
+
+    storage = MovieStorage(path)
+    assert storage.data.shape == (2, *field.data.shape)
+    np.testing.assert_allclose(storage.data[1], field.data, atol=0.01)
+    extracted = storage.extract_time_range()
+    np.testing.assert_allclose(extracted[1].data, field.data, atol=0.01)
