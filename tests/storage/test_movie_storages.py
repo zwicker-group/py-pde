@@ -290,3 +290,18 @@ def test_movie_data_shape(dim, field_cls, tmp_path, rng):
     np.testing.assert_allclose(storage.data[1], field.data, atol=0.01)
     extracted = storage.extract_time_range()
     np.testing.assert_allclose(extracted[1].data, field.data, atol=0.01)
+
+
+@pytest.mark.skipif(not module_available("av"), reason="requires `av`")
+def test_movie_storage_single_time(tmp_path):
+    """Test reading a movie with a single time stamp."""
+    path = tmp_path / "test_movie_single_time.avi"
+    field = pde.ScalarField(pde.UnitGrid([4]), 0.5)
+    writer = pde.MovieStorage(path, write_times=True)
+    writer.start_writing(field)
+    writer.append(field, 0.5)
+    writer.end_writing()
+
+    reader = pde.MovieStorage(path)
+    np.testing.assert_allclose(reader.times, [0.5])
+    assert [t for t, _ in reader.items()] == [0.5]

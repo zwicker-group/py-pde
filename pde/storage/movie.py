@@ -527,7 +527,7 @@ class MovieStorage(StorageBase):
         if self.info.get("write_times", False):
             # video announces that timestamps have been written to file
             try:
-                times = np.loadtxt(self._filename_times)
+                times = np.loadtxt(self._filename_times, ndmin=1)
             except OSError:
                 self._logger.warning(
                     "Could not read time stamps from file `%s`. "
