@@ -225,11 +225,11 @@ compilation and then measure repeated calls:
 .. code-block:: python
 
     # The first call may compile numerical kernels.
-    result = state.laplace()
+    result = state.laplace("auto_periodic_neumann")
 
     # Subsequent calls are more representative of the sustained performance.
     for _ in range(100):
-        result = state.laplace()
+        result = state.laplace("auto_periodic_neumann")
 
 Some CPU operations can use shared-memory multithreading. For Numba, the
 maximum number of threads can be controlled, for example, using:
