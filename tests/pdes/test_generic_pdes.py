@@ -64,6 +64,29 @@ def test_pde_consistency(pde_class, dim, rng):
     np.testing.assert_allclose(field.data, eq2.evolution_rate(state).data)
 
 
+@pytest.mark.parametrize("backend", ["numba", "torch", "jax"])
+def test_kuramoto_sivashinsky_inhomogeneous_bc(backend):
+    """Test that `bc_lap` is applied to the Laplacian of the field."""
+    if not module_available(backend):
+        pytest.skip(f"{backend} is not available")
+    if backend == "torch" and platform.system() == "Windows":
+        pytest.skip("torch is not tested on Windows")
+
+    eq = pdes.KuramotoSivashinskyPDE(bc={"value": 0}, bc_lap={"value": 1})
+    state = ScalarField(UnitGrid([4]))
+    # the Laplacian of the zero field vanishes, so only the boundary values of
+    # `bc_lap` contribute to `-laplace(laplace(c))`
+    expected = [-2, 0, 0, -2]
+    np.testing.assert_allclose(eq.evolution_rate(state).data, expected)
+
+    rhs = eq.make_pde_rhs(state, backend=backend)
+    if backend == "numba":
+        res = rhs(state.data, 0)
+    else:
+        res = get_backend(backend)._apply_function(rhs, state.data, 0)
+    np.testing.assert_allclose(res, expected)
+
+
 def test_pde_automatic_adaptive_solver():
     """Test whether adaptive solver is enabled as expected."""
     eq = pdes.DiffusionPDE()
