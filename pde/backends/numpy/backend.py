@@ -510,7 +510,10 @@ class NumpyBackend(BackendBase[NumericArray]):
         import sympy
         from sympy.printing.pycode import PythonCodePrinter
 
-        from ...tools.expressions import SPECIAL_FUNCTIONS
+        from ...tools.expressions import (
+            SPECIAL_FUNCTIONS,
+            ArrayFunctionPrinterMixin,
+        )
 
         # collect all the user functions
         user_functions = expression.user_funcs.copy()
@@ -518,7 +521,7 @@ class NumpyBackend(BackendBase[NumericArray]):
             user_functions.update(user_funcs)
         user_functions.update(SPECIAL_FUNCTIONS)
 
-        class NumpyArrayPrinter(PythonCodePrinter):
+        class NumpyArrayPrinter(ArrayFunctionPrinterMixin, PythonCodePrinter):
             """Special sympy printer returning numpy arrays."""
 
             def _print_ImmutableDenseNDimArray(self, arr):

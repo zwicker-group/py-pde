@@ -23,6 +23,7 @@ import numbers
 import re
 import warnings
 from abc import ABCMeta, abstractmethod
+from functools import reduce
 from typing import TYPE_CHECKING, Any, Union
 
 import numpy as np
@@ -154,6 +155,23 @@ def parse_expr_guarded(expression: str, symbols=None, functions=None) -> basic.B
     return substitute(expr)
 
 
+class ArrayFunctionPrinterMixin:
+    """Mixin for sympy printers printing functions that work element-wise on arrays.
+
+    :class:`~sympy.printing.pycode.PythonCodePrinter` translates `Max`, `Min`, and
+    `sign` to python code that only works for scalars.
+    """
+
+    def _print_Max(self, expr):
+        return reduce(lambda a, b: f"maximum({a}, {b})", map(self._print, expr.args))
+
+    def _print_Min(self, expr):
+        return reduce(lambda a, b: f"minimum({a}, {b})", map(self._print, expr.args))
+
+    def _print_sign(self, expr):
+        return f"sign({self._print(expr.args[0])})"
+
+
 ExpressionType = Union[float, str, NumericArray, basic.Basic, "ExpressionBase"]
 
 
@@ -205,6 +223,13 @@ class ExpressionBase(metaclass=ABCMeta):
         except TypeError:
             # work-around for sympy bug (github.com/sympy/sympy/issues/19829)
             self._sympy_expr = expression
+        else:
+            if self._sympy_expr.has(sympy.Piecewise) and not expression.has(
+                sympy.Piecewise
+            ):
+                # simplify rewrites products with `sign` as `Piecewise`, which cannot be
+                # evaluated for arrays
+                self._sympy_expr = expression
         if repl is not None:
             self._sympy_expr = self._sympy_expr.subs(repl)
         self.user_funcs = {} if user_funcs is None else user_funcs

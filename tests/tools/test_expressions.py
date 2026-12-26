@@ -410,6 +410,28 @@ def test_expression_heaviside(backend, expression, value):
     np.testing.assert_allclose(arr_res, np.array([0, value, 1]))
 
 
+@pytest.mark.parametrize("backend", ["numpy", "numba"])
+@pytest.mark.parametrize(
+    ("expression", "func"),
+    [
+        ("Max(x, 1)", lambda x: np.maximum(x, 1)),
+        ("Min(x, 1)", lambda x: np.minimum(x, 1)),
+        ("Max(x, 1, 2 - x)", lambda x: np.maximum(np.maximum(x, 1), 2 - x)),
+        ("sign(x - 1)", lambda x: np.sign(x - 1)),
+        ("x * sign(x - 1)", lambda x: x * np.sign(x - 1)),
+    ],
+)
+def test_expression_max_min_sign(backend, expression, func):
+    """Test `Max`, `Min`, and `sign` for scalar and array arguments."""
+    expr = ScalarExpression(expression)
+    if backend == "numba":
+        f = expr.get_function(backend="numba")
+    else:
+        f = expr
+    for x in [-1.5, np.linspace(-1, 3, 5)]:
+        np.testing.assert_allclose(f(x), func(x))
+
+
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
 def test_expression_hypot(backend):
     """Test special cases of hypot expressions."""
