@@ -99,6 +99,10 @@ def parse_duration(value: str) -> datetime.timedelta:
         kw = match.groupdict()
         days = datetime.timedelta(float(kw.pop("days", 0) or 0))
         sign = -1 if kw.pop("sign", "+") == "-" else 1
+        # In ISO 8601 the leading sign applies to the entire duration.
+        # PostgreSQL intervals can have independent day and time signs.
+        if match.re is iso8601_duration_re:
+            days *= sign
         if kw.get("microseconds"):
             kw["microseconds"] = kw["microseconds"].ljust(6, "0")
         if (
