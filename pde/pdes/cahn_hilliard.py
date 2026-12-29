@@ -47,12 +47,13 @@ class CahnHilliardPDE(PDEBase):
         bc_c: BoundariesData | None = None,
         bc_mu: BoundariesData | None = None,
     ):
-        """
+        r"""
         Args:
             interface_width (float):
-                The width of the interface between the separated phases. This defines
-                a characteristic length in the simulation. The grid needs to resolve
-                this length of a stable simulation.
+                The (squared) width :math:`\gamma` of the interface between the
+                separated phases. The characteristic length in the simulation is thus
+                :math:`\sqrt{\gamma}`. The grid needs to resolve this length for a
+                stable simulation.
             bc_c:
                 The boundary conditions applied to the field.
                 {ARG_BOUNDARIES}

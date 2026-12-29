@@ -29,10 +29,10 @@ class AllenCahnPDE(PDEBase):
     The mathematical definition is
 
     .. math::
-        \partial_t c = \gamma \nabla^2 c - c^3 + c
+        \partial_t c = M \left(\gamma \nabla^2 c - c^3 + c\right)
 
-    where :math:`c` is a scalar field and :math:`\gamma` sets the (squared) interfacial
-    width.
+    where :math:`c` is a scalar field, :math:`M` is the mobility, and :math:`\gamma`
+    sets the (squared) interfacial width.
     """
 
     explicit_time_dependence = False
@@ -49,12 +49,12 @@ class AllenCahnPDE(PDEBase):
         *,
         bc: BoundariesData | None = None,
     ):
-        """
+        r"""
         Args:
             interface_width (float):
-                The (squared) interfacial width γ of the Allen-Cahn equation
+                The (squared) interfacial width :math:`\gamma`
             mobility (float):
-                The rate at which the structures evolve
+                The mobility :math:`M`, which sets the rate at which structures evolve
             bc:
                 The boundary conditions applied to the field.
                 {ARG_BOUNDARIES}
