@@ -5,7 +5,8 @@
 import numpy as np
 import pytest
 
-from pde import PDE, DiffusionPDE, ScalarField, UnitGrid
+from pde import PDE, CartesianGrid, DiffusionPDE, ScalarField, UnitGrid
+from pde.backends.numba.utils import random_seed
 from pde.solvers import Controller, ImplicitSolver
 from pde.solvers.base import ConvergenceError
 from pde.tools import mpi
@@ -94,3 +95,31 @@ def test_accelerated_implicit_euler_stochastic_replays_seed(backend):
     np.testing.assert_array_equal(results[0], results[1])
     assert np.any(results[0] != results[2])
     np.testing.assert_array_equal(field.data, 1.0)
+
+
+@pytest.mark.parametrize(
+    "backend", ["numpy", "numba", "jax-cpu", "torch-cpu"], indirect=True
+)
+@pytest.mark.parametrize(
+    ("interpretation", "alpha"), [("stratonovich", 0.5), ("anti-ito", 1)]
+)
+def test_implicit_euler_noise_interpretation(backend, interpretation, alpha):
+    """Add the drift term of the noise interpretation to the implicit step."""
+    dt = 0.25
+    field = ScalarField(CartesianGrid([[0, 2]], 4), [1.0, 1.5, 2.0, 2.5])
+    results = []
+    for name in ("ito", interpretation):
+        random_seed(42)  # the numba backend uses its own random numbers
+        equation = PDE(
+            {"u": 0},
+            noise={"u": "u**2"},
+            noise_interpretation=name,
+            rng=np.random.default_rng(42),
+        )
+        solver = ImplicitSolver(equation, backend=backend)
+        control = Controller(solver, t_range=dt, tracker=None)
+        results.append(control.run(field, dt=dt).data)
+
+    # Both runs use the same random numbers, so only the drift term is different
+    expected = alpha * dt * field.data / field.grid.cell_volumes
+    np.testing.assert_allclose(results[1] - results[0], expected, rtol=1e-5)
