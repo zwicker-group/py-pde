@@ -8,7 +8,7 @@ import platform
 import numpy as np
 import pytest
 
-from pde import ScalarField, SDEBase, UnitGrid, get_backend, pdes
+from pde import CartesianGrid, ScalarField, SDEBase, UnitGrid, get_backend, pdes
 from pde.solvers import EulerSolver
 from pde.tools.misc import module_available
 
@@ -62,6 +62,21 @@ def test_pde_consistency(pde_class, dim, rng):
     assert isinstance(eq.expression, str)
     eq2 = pdes.PDE({"c": eq.expression})
     np.testing.assert_allclose(field.data, eq2.evolution_rate(state).data)
+
+
+def test_kpz_interface_exact_solution():
+    """Compare the KPZ equation to the solution of the Cole–Hopf transformation."""
+    nu, lmbda = 0.5, 1.5
+    grid = CartesianGrid([[0, 2 * np.pi]], 64, periodic=True)
+    x = grid.axes_coords[0]
+
+    def height(t):
+        # exp(lmbda * h / (2 * nu)) obeys the diffusion equation
+        return 2 * nu / lmbda * np.log(2 + np.cos(x) * np.exp(-nu * t))
+
+    eq = pdes.KPZInterfacePDE(nu=nu, lmbda=lmbda)
+    result = eq.solve(ScalarField(grid, height(0)), t_range=1, dt=1e-3, tracker=None)
+    np.testing.assert_allclose(result.data, height(1), atol=1e-3)
 
 
 def test_pde_automatic_adaptive_solver():
