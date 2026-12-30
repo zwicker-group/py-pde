@@ -751,3 +751,30 @@ def test_complex_random_fields(field_class, correlation, dtype, rng):
 
     with pytest.raises(TypeError):
         field_class.random_normal(grid, mean=1 + 1j, dtype=float)
+
+
+@pytest.mark.parametrize("dtype", [bool, np.uint8, int])
+def test_operators_integer_fields(dtype):
+    """Test whether operators of integer fields return the same as for float fields."""
+    data = [1, 0, 0, 1, 1]
+    field_int = ScalarField(UnitGrid([5]), data, dtype=dtype)
+    field_float = ScalarField(UnitGrid([5]), data, dtype=float)
+    for operator in ["laplace", "gradient", "gradient_squared"]:
+        result = field_int.apply_operator(operator, bc={"value": 0.25})
+        expected = field_float.apply_operator(operator, bc={"value": 0.25})
+        np.testing.assert_allclose(result.data, expected.data)
+    assert field_int.dtype == np.dtype(dtype)
+
+
+@pytest.mark.parametrize("backend", ["numba", "scipy"])
+@pytest.mark.parametrize("dtype", [int, np.float32, float, complex])
+def test_operators_integer_fields_out(backend, dtype):
+    """Test whether operators of integer fields support all types of output fields."""
+    grid = UnitGrid([5])
+    field = ScalarField(grid, [1, 2, 4, 9, 3], dtype=int)
+    out = VectorField(grid, dtype=dtype)
+    result = field.gradient({"derivative": 0}, backend=backend, out=out)
+    assert result is out
+    assert out.dtype == np.dtype(dtype)
+    expected = np.array([[0.5, 1.5, 3.5, -0.5, -3]]).astype(dtype)
+    np.testing.assert_allclose(out.data, expected)

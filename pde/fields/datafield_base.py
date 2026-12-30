@@ -883,13 +883,20 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         operator_info = backend_impl.get_operator_info(self.grid, operator)
         out_cls = self.get_class_by_rank(operator_info.rank_out)
 
+        # derivatives of integer data and boundary values are generally not integers, so
+        # we force the output to be of float dtype if it is not already a float dtype.
+        if np.issubdtype(self.data.dtype, np.inexact):
+            field = self
+        else:
+            field = self.copy(dtype=float)
+
         # impose boundary conditions on the input
         if bc is not None:
-            self.set_ghost_cells(bc, args=args)
+            field.set_ghost_cells(bc, args=args)
 
         # prepare the output field
         if out is None:
-            out = out_cls(self.grid, data="empty", label=label, dtype=self.dtype)
+            out = out_cls(self.grid, data="empty", label=label, dtype=field.dtype)
         elif not isinstance(out, out_cls):
             msg = f"`out` must be a {out_cls.__name__}"
             raise RankError(msg)
@@ -902,7 +909,13 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         op = self.grid.make_operator_no_bc(
             operator_info, backend=backend_impl, **kwargs
         )
-        backend_impl._apply_operator(op, self._data_full, out=out.data)
+        if field is self or out.dtype == field.dtype:
+            backend_impl._apply_operator(op, field._data_full, out=out.data)
+        else:
+            # some backends need the same dtype for the input and the output
+            result = out_cls(self.grid, data="empty", dtype=field.dtype)
+            backend_impl._apply_operator(op, field._data_full, out=result.data)
+            out.data[...] = result.data
 
         return out
 
