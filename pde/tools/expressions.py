@@ -958,8 +958,12 @@ def evaluate(
         bcs: dict[str, Any] = {"*": bc}
     else:
         bcs = dict(bc_ops)
-        if "*" in bcs and bc != "auto_periodic_neumann":
-            _base_logger.warning("Found default BCs in `bcs` and `bc_ops`")
+        general_bc = bcs.pop("*", None)
+        if general_bc is not None:
+            if bc == "auto_periodic_neumann":  # `bc` has its default value
+                bc = general_bc
+            else:
+                _base_logger.warning("Found default BCs in `bcs` and `bc_ops`")
         bcs["*"] = bc  # append default boundary conditions
 
     # check whether all fields have the same grid
@@ -1024,7 +1028,7 @@ def evaluate(
                 )
 
     # check whether there are boundary conditions that have not been used
-    bcs_left = set(bcs.keys()) - bcs_used - {"*:*", "*"}
+    bcs_left = set(bcs.keys()) - bcs_used - {"*"}
     if bcs_left:
         _base_logger.warning("Unused BCs: %s", sorted(bcs_left))
 

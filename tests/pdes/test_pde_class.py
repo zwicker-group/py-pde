@@ -591,6 +591,28 @@ def test_pde_bcs_warning(caplog):
     assert "Unused" in caplog.text
 
 
+@pytest.mark.parametrize("key", ["*:*", "*.*"])
+def test_pde_bcs_wildcard(key, caplog):
+    """Test general boundary conditions given by the wildcard in `bc_ops`."""
+    field = ScalarField(grids.UnitGrid([3]))
+    bc_general = {"value": 1}
+
+    # the wildcard is used when `bc` is not given
+    eq = PDE({"u": "laplace(u)"}, bc_ops={key: bc_general})
+    np.testing.assert_allclose(eq.evolution_rate(field).data, [2, 0, 2])
+
+    # specialized conditions take precedence, independent of the order
+    bc_ops = {key: "derivative", "u:laplace": bc_general}
+    eq = PDE({"u": "laplace(u)"}, bc_ops=bc_ops)
+    np.testing.assert_allclose(eq.evolution_rate(field).data, [2, 0, 2])
+
+    # the argument `bc` takes precedence, but there is a warning
+    with caplog.at_level(logging.WARNING):
+        eq = PDE({"u": "laplace(u)"}, bc="derivative", bc_ops={key: bc_general})
+    assert "Found default BCs" in caplog.text
+    np.testing.assert_allclose(eq.evolution_rate(field).data, 0)
+
+
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
 @pytest.mark.parametrize("bc", ["asdf", [{"value": 1}] * 3])
 def test_pde_bcs_error(backend, bc, rng):

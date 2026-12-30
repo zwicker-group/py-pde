@@ -546,6 +546,23 @@ def test_evaluate_func_bcs_warning(caplog):
     assert "Unused" in caplog.text
 
 
+def test_evaluate_func_bcs_wildcard(caplog):
+    """Test general boundary conditions given by the wildcard in `bc_ops`."""
+    fields = {"u": ScalarField(UnitGrid([3]))}
+
+    res = evaluate("laplace(u)", fields, bc_ops={"*": {"value": 1}})
+    np.testing.assert_allclose(res.data, [2, 0, 2])
+
+    bc_ops = {"*": "derivative", "laplace": {"value": 1}}
+    res = evaluate("laplace(u)", fields, bc_ops=bc_ops)
+    np.testing.assert_allclose(res.data, [2, 0, 2])
+
+    with caplog.at_level(logging.WARNING):
+        res = evaluate("laplace(u)", fields, bc="value", bc_ops={"*": {"value": 1}})
+    assert "Found default BCs" in caplog.text
+    np.testing.assert_allclose(res.data, 0)
+
+
 # TODO: Support numba
 @pytest.mark.parametrize("backend", ALL_BACKENDS_NO_NUMBA, indirect=True)
 def test_evaluate_func_collection(backend):
