@@ -80,7 +80,7 @@ class KPZInterfacePDE(SDEBase):
     @property
     def expression(self) -> str:
         """str: the expression of the right hand side of this PDE"""
-        return expr_prod(self.nu, "∇²c") + " + " + expr_prod(self.lmbda, "|∇c|²")
+        return expr_prod(self.nu, "∇²c") + " + " + expr_prod(self.lmbda / 2, "|∇c|²")
 
     def evolution_rate(  # type: ignore
         self,
@@ -103,7 +103,9 @@ class KPZInterfacePDE(SDEBase):
             msg = "`state` must be ScalarField"
             raise TypeError(msg)
         result = self.nu * state.laplace(bc=self.bc, args=TimeArgs(t=t))
-        result += self.lmbda * state.gradient_squared(bc=self.bc, args=TimeArgs(t=t))
+        result += (
+            self.lmbda / 2 * state.gradient_squared(bc=self.bc, args=TimeArgs(t=t))
+        )
         result.label = "evolution rate"
         return result  # type: ignore
 
@@ -122,7 +124,7 @@ class KPZInterfacePDE(SDEBase):
             A function with signature `(state_data, t)`, which can be called with an
             instance of the state data and time to obtain the associated evolution rate.
         """
-        nu_value, lambda_value = self.nu, self.lmbda
+        nu_value, half_lambda = self.nu, self.lmbda / 2
         args: dict[str, Any] = {"backend": backend, "dtype": state.dtype}
         laplace = state.grid.make_operator(operator="laplace", bc=self.bc, **args)
         gradient_squared = state.grid.make_operator(
@@ -132,7 +134,7 @@ class KPZInterfacePDE(SDEBase):
         def pde_rhs(state_data, t=0):
             """Evaluate right hand side of PDE."""
             result = nu_value * laplace(state_data, args=TimeArgs(t=t))
-            result += lambda_value * gradient_squared(state_data, args=TimeArgs(t=t))
+            result += half_lambda * gradient_squared(state_data, args=TimeArgs(t=t))
             return result
 
         return pde_rhs
