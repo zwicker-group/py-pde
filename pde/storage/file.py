@@ -307,7 +307,7 @@ class FileStorage(StorageBase):
         return min(length, self._data_length)
 
     @property
-    def times(self):
+    def times(self):  # type: ignore[override]
         """:class:`~numpy.ndarray`: The times at which data is available."""
         self._open("reading")
         if self._data_length is not None and self._data_length < len(self._times):

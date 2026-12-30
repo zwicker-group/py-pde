@@ -377,7 +377,7 @@ def plot_on_axes(wrapped=None, update_method=None):
 
     sig_wrapper = inspect.signature(wrapper)
     parameters += tuple(sig_wrapper.parameters.values())
-    wrapper.__signature__ = sig_wrapped.replace(parameters=parameters)
+    wrapper.__signature__ = sig_wrapped.replace(parameters=parameters)  # type: ignore[attr-defined]
 
     # adjusting additional properties of the function to match the wrapped one
     wrapper.__name__ = wrapped.__name__
@@ -391,8 +391,8 @@ def plot_on_axes(wrapped=None, update_method=None):
             wrapper, "{PLOT_ARGS}", plot_args_text, docstring=wrapped.__doc__
         )
 
-    wrapper.mpl_class = "axes"
-    wrapper.update_method = update_method
+    wrapper.mpl_class = "axes"  # type: ignore[attr-defined]
+    wrapper.update_method = update_method  # type: ignore[attr-defined]
 
     return wrapper
 
@@ -539,7 +539,7 @@ def plot_on_figure(wrapped=None, update_method=None):
 
     sig_wrapper = inspect.signature(wrapper)
     parameters += tuple(sig_wrapper.parameters.values())
-    wrapper.__signature__ = sig_wrapped.replace(parameters=parameters)
+    wrapper.__signature__ = sig_wrapped.replace(parameters=parameters)  # type: ignore[attr-defined]
 
     # adjusting additional properties of the function to match the wrapped one
     wrapper.__name__ = wrapped.__name__
@@ -553,8 +553,8 @@ def plot_on_figure(wrapped=None, update_method=None):
             wrapper, "{PLOT_ARGS}", plot_args_text, docstring=wrapped.__doc__
         )
 
-    wrapper.mpl_class = "figure"
-    wrapper.update_method = update_method
+    wrapper.mpl_class = "figure"  # type: ignore[attr-defined]
+    wrapper.update_method = update_method  # type: ignore[attr-defined]
 
     return wrapper
 

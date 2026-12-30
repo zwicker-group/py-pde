@@ -162,6 +162,10 @@ class ArrayFunctionPrinterMixin:
     `sign` to python code that only works for scalars.
     """
 
+    if TYPE_CHECKING:
+
+        def _print(self, expr: Any) -> str: ...
+
     def _print_Max(self, expr):
         return reduce(lambda a, b: f"maximum({a}, {b})", map(self._print, expr.args))
 

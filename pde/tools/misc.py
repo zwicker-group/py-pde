@@ -187,11 +187,11 @@ class classproperty(property):
         if doc is not None:
             self.__doc__ = doc
 
-    def __get__(self, obj, objtype):
+    def __get__(self, obj, objtype):  # type: ignore[override]
         # The base property.__get__ will just return self here;
         # instead we pass objtype through to the original wrapped
         # function (which takes the class as its sole argument)
-        return self.fget.__wrapped__(objtype)
+        return self.fget.__wrapped__(objtype)  # type: ignore[union-attr]
 
     def getter(self, fget):
         return super().getter(self._wrap_fget(fget))
