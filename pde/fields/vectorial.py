@@ -424,7 +424,7 @@ class VectorField(DataFieldBase):
             else:
                 scalar = 0  # return the field unchanged
 
-        if isinstance(scalar, int):
+        if isinstance(scalar, (int, np.integer)):
             data = self.data[scalar]
 
         elif scalar == "norm":

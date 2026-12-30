@@ -32,6 +32,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Literal, Self, Union
 
+import numpy as np
+
 from .misc import module_available
 from .nested_dict import NestedDict
 
@@ -92,7 +94,7 @@ class Parameter:
         if self.cls is _OMITTED:
             if self.default_value is None:
                 self.cls = object
-            elif isinstance(self.default_value, int):
+            elif isinstance(self.default_value, (int, np.integer)):
                 self.cls = float
             else:
                 self.cls = type(self.default_value)
@@ -123,7 +125,7 @@ class Parameter:
         if self.cls is _OMITTED:
             if self.default_value is None:
                 self.cls = object
-            elif isinstance(self.default_value, int):
+            elif isinstance(self.default_value, (int, np.integer)):
                 self.cls = float  # assume that numbers can in principle be floats
             else:
                 self.cls = type(self.value)
@@ -284,7 +286,7 @@ class _ConfigDataDict(dict):
 
         if value is None:
             cls = object
-        elif isinstance(value, int):
+        elif isinstance(value, (int, np.integer)):
             cls = float  # assume that numbers can in principle be floats
         else:
             cls = type(value)
