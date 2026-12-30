@@ -246,3 +246,35 @@ def test_adaptive_solver_dtypes(backend, solver_class, dtype, rng):
         tracker=None,
     )
     assert field.dtype == np.dtype(dtype)
+
+
+@pytest.mark.parametrize(
+    "backend", ["numpy", "numba", "jax-cpu", "jax-gpu", "mlx"], indirect=True
+)
+@pytest.mark.parametrize(
+    ("solver", "args"),
+    [
+        ("euler", {}),
+        ("adams-bashforth", {}),
+        ("euler", {"adaptive": True}),
+        ("runge-kutta", {"adaptive": True}),
+    ],
+)
+def test_post_step_hook_new_array(backend, solver, args):
+    """Test post-step hooks that return a new array."""
+
+    def post_step_hook(state_data, t):
+        return 0 * state_data + 2
+
+    eq = PDE({"c": "c"}, post_step_hook=post_step_hook)
+    res = eq.solve(
+        ScalarField(UnitGrid([2]), 1),
+        t_range=1,
+        dt=0.125,
+        solver=solver,
+        backend=backend,
+        tracker=None,
+        **args,
+    )
+    # the hook is called after the last step, so the result is the value it returns
+    np.testing.assert_allclose(res.data, 2)
