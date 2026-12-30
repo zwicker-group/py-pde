@@ -218,6 +218,8 @@ def test_fixed_interrupt_accuracy():
 @pytest.mark.parametrize(
     ("interrupt", "times"),
     [
+        (ConstantInterrupts(2), [0, 2, 4]),
+        (FixedInterrupts([1, 3, 5]), [1, 3, 5]),
         (LogarithmicInterrupts(1, factor=2), [0, 1, 3, 7]),
         (GeometricInterrupts(1, factor=2), [1, 2, 4, 8]),
     ],
