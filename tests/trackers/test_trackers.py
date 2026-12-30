@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from pde import (
+    PDE,
     Controller,
     EulerSolver,
     FieldCollection,
@@ -184,6 +185,22 @@ def test_steady_state_tracker():
     )
     eq.solve(c0, 1e4, dt=0.1, tracker=[tracker, storage.tracker(interrupts=1e2)])
     assert len(storage) < 20  # finished early
+
+
+def test_steady_state_tracker_reuse():
+    """Test that SteadyStateTracker does not compare states of two simulations."""
+    tracker = trackers.SteadyStateTracker(interrupts=1)
+    state = ScalarField(UnitGrid([4]), 1)
+    state = DiffusionPDE().solve(state, t_range=5, dt=0.1, tracker=tracker)
+
+    # continue with an equation that changes the state
+    result = PDE({"c": "1"}).solve(state, t_range=5, dt=0.1, tracker=tracker)
+    np.testing.assert_allclose(result.data, 6)
+
+    # use a state with a different shape
+    state = ScalarField(UnitGrid([8]), 1)
+    result = PDE({"c": "1"}).solve(state, t_range=5, dt=0.1, tracker=tracker)
+    np.testing.assert_allclose(result.data, 6)
 
 
 def test_small_tracker_dt(rng):
