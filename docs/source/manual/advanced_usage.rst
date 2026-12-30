@@ -484,6 +484,144 @@ In the last step, we define the actual implementation of the evolution rate as
 a local function, which is returned and can be compiled by the backend.
 
 
+.. _documentation-solvers:
+
+Choosing a solver
+"""""""""""""""""
+The method that advances the state in time is chosen with the argument ``solver`` of
+:meth:`~pde.pdes.base.PDEBase.solve`. The default is the explicit Euler method, which
+adapts the time step automatically if ``dt`` is not given:
+
+.. code-block:: python
+
+    # Euler method with adaptive time steps
+    eq.solve(state, t_range=10)
+    # Runge-Kutta method with adaptive time steps
+    eq.solve(state, t_range=10, solver="runge-kutta")
+    # Crank-Nicolson method with fixed time steps
+    eq.solve(state, t_range=10, dt=0.01, solver="crank-nicolson")
+
+The time step does not only determine the accuracy. It is also limited by the fastest
+process of the discretized equation, even if this process is not visible in the
+solution. If :math:`\Lambda` is the largest rate of the equation, the time step
+:math:`\Delta t` must fulfill :math:`\Lambda \, \Delta t < C`, where the constant
+:math:`C` depends on the solver. The following table lists :math:`C` for processes that
+decay and for undamped oscillations, and the order of the methods for equations without
+noise:
+
+.. list-table::
+   :header-rows: 1
+   :widths: auto
+
+   * - Solver
+     - Order
+     - Decay
+     - Oscillation
+     - Adaptive
+     - Noise
+   * - ``euler``
+     - 1
+     - 2
+     - unstable
+     - yes
+     - yes
+   * - ``milstein``
+     - 1
+     - 2
+     - unstable
+     - yes
+     - yes
+   * - ``adams-bashforth``
+     - 2
+     - 1
+     - unstable
+     - no
+     - no
+   * - ``runge-kutta``
+     - 4
+     - 2.8
+     - 2.8
+     - yes
+     - no
+   * - ``implicit``
+     - 1
+     - 1
+     - 1
+     - no
+     - yes
+   * - ``crank-nicolson``
+     - 2
+     - 2
+     - 2
+     - no
+     - no
+   * - ``scipy``
+     - varies
+     - varies
+     - varies
+     - always
+     - no
+
+Here, *Adaptive* and *Noise* state whether a solver supports adaptive time steps and
+stochastic equations. Adaptive steps are not possible for stochastic equations.
+The properties of ``scipy`` depend on the argument ``method``.
+
+For example, the largest rate of the diffusion equation with diffusivity :math:`D` is
+:math:`\Lambda = 4 d D / \Delta x^2` on a Cartesian grid with :math:`d` dimensions and
+spacing :math:`\Delta x`. The time step of the Euler method must thus be smaller than
+:math:`\Delta x^2 / (2 d D)`. Equations with fourth-order derivatives, like
+:class:`~pde.pdes.cahn_hilliard.CahnHilliardPDE`, are more restrictive, since their
+largest rate scales as :math:`\Delta x^{-4}`. Halving the spacing then requires 16 times
+more steps. Adaptive steps respect these limits automatically, but they cannot exceed
+them.
+
+The following points can help to choose a solver:
+
+* The default is fast and robust for many equations, although it is only of first order.
+  The solver ``runge-kutta`` is more accurate.
+* Equations that describe oscillations or waves without damping, like the Schrödinger
+  equation, are unstable with ``euler`` for any time step. Use ``runge-kutta`` or
+  ``crank-nicolson`` instead.
+* Stochastic equations can be solved with ``euler``, ``milstein``, and ``implicit``. The
+  solver ``milstein`` is more accurate for multiplicative noise.
+* The solvers ``implicit`` and ``crank-nicolson`` determine the new state by iteration,
+  which only converges if the time step is smaller than the limit given above. They do
+  thus not allow larger steps than ``euler``. If the iteration does not converge, a
+  :class:`~pde.solvers.base.ConvergenceError` is raised and the time step needs to be
+  reduced.
+* Stiff equations, where the solution changes much more slowly than the fastest process,
+  can be solved with the implicit methods of the ``scipy`` solver, as shown below.
+
+The implicit methods of :func:`scipy.integrate.solve_ivp`, like ``BDF``, are not limited
+by the fastest process, but they need the Jacobian of the evolution rate. It is
+important to specify which of its entries can be non-zero using the argument
+``jac_sparsity``, since the calculation is otherwise very slow. For a scalar field on a
+grid with one dimension and an equation with second-order derivatives, the rate at each
+point only depends on the point itself and its two neighbors:
+
+.. code-block:: python
+
+    from scipy import sparse
+
+    grid = pde.UnitGrid([1000])
+    state = pde.ScalarField.random_uniform(grid)
+    eq = pde.DiffusionPDE()
+
+    shape = (1000, 1000)
+    neighbors = sparse.diags([1.0, 1.0, 1.0], offsets=[-1, 0, 1], shape=shape)
+    eq.solve(state, t_range=1e5, solver="scipy", method="BDF", jac_sparsity=neighbors)
+
+This simulation evaluates the evolution rate only a few hundred times, whereas the Euler
+method needs about 50000 steps. Periodic grids have additional entries in the corners of
+the matrix, and equations with fourth-order derivatives, more dimensions, or several
+fields have more neighbors. In two and three dimensions, solving the linear systems is more
+expensive, so that explicit methods are often faster.
+
+Independent of the solver, it is advisable to repeat a simulation with a smaller time
+step, or a smaller ``tolerance`` for adaptive steps, to check whether the result
+changes.
+
+
 Stochastic partial differential equation
 """"""""""""""""""""""""""""""""""""""""
 We also support stochastic differential equations, which can be a lot trickier to deal

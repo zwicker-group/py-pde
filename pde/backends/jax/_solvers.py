@@ -217,9 +217,12 @@ def _make_implicit_single_step(
         solver.info["function_evaluations"] += 1 + int(iterations)
         if not bool(error < maxerror2):
             if solver.pde.is_sde:
-                msg = "Semi-implicit Euler-Maruyama step did not converge."
+                msg = (
+                    "Semi-implicit Euler-Maruyama step did not converge. "
+                    "Try a smaller `dt`."
+                )
             else:
-                msg = "Implicit Euler step did not converge."
+                msg = "Implicit Euler step did not converge. Try a smaller `dt`."
             raise ConvergenceError(msg)
         return updated
 

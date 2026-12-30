@@ -27,7 +27,13 @@ eq = PDE({"ψ": "I * laplace(ψ)"})  # define the pde
 
 # solve the pde and store intermediate data
 storage = MemoryStorage()
-eq.solve(initial_state, t_range=2.5, dt=1e-5, tracker=[storage.tracker(0.02)])
+eq.solve(
+    initial_state,
+    t_range=2.5,
+    dt=1e-3,
+    solver="runge-kutta",  # standard "euler" solver would be unstable
+    tracker=[storage.tracker(0.02)],
+)
 
 # visualize the results as a space-time plot
 plot_kymograph(storage, scalar="norm_squared")

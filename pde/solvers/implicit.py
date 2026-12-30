@@ -101,7 +101,7 @@ class ImplicitSolver(SolverBase):
                     # fix point iteration converged
                     break
             else:
-                msg = "Implicit Euler step did not converge."
+                msg = "Implicit Euler step did not converge. Try a smaller `dt`."
                 raise ConvergenceError(msg)
             nfev += n + 1
             return state_data
@@ -194,7 +194,10 @@ class ImplicitSolver(SolverBase):
                     # fix point iteration converged
                     break
             else:
-                msg = "Semi-implicit Euler-Maruyama step did not converge."
+                msg = (
+                    "Semi-implicit Euler-Maruyama step did not converge. "
+                    "Try a smaller `dt`."
+                )
                 raise ConvergenceError(msg)
             nfev += n + 1
             return state_data
