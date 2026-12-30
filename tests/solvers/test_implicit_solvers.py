@@ -7,7 +7,7 @@ import pytest
 
 from pde import PDE, CartesianGrid, DiffusionPDE, ScalarField, UnitGrid
 from pde.backends.numba.utils import random_seed
-from pde.solvers import Controller, ImplicitSolver
+from pde.solvers import Controller, CrankNicolsonSolver, ImplicitSolver
 from pde.solvers.base import ConvergenceError
 from pde.tools import mpi
 
@@ -76,6 +76,26 @@ def test_accelerated_implicit_euler_reports_nonconvergence(backend):
     with pytest.raises(ConvergenceError, match="Implicit Euler step did not converge"):
         control.run(field, dt=0.125)
     np.testing.assert_array_equal(field.data, 1.0)
+
+
+@pytest.mark.parametrize(
+    ("backend", "solver_class", "noise"),
+    [
+        ("numpy", ImplicitSolver, 0),
+        ("numpy", ImplicitSolver, 1),
+        ("numpy", CrankNicolsonSolver, 0),
+        ("jax-cpu", ImplicitSolver, 1),
+        ("torch-cpu", ImplicitSolver, 1),
+    ],
+    indirect=["backend"],
+)
+def test_implicit_solvers_large_time_step(backend, solver_class, noise, rng):
+    """Suggest a smaller time step when the iteration does not converge."""
+    field = ScalarField.random_uniform(UnitGrid([8]), rng=rng)
+    solver = solver_class(DiffusionPDE(noise=noise, rng=rng), backend=backend)
+    control = Controller(solver, t_range=1, tracker=None)
+    with pytest.raises(ConvergenceError, match="Try a smaller `dt`"):
+        control.run(field, dt=1)
 
 
 @pytest.mark.parametrize("backend", ["jax-cpu", "torch-cpu"], indirect=True)
