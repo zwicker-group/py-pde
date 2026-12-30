@@ -142,6 +142,21 @@ def test_solvers_time_dependent(solver, adaptive):
 
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
+def test_adaptive_euler_time_dependent_rate(backend):
+    """Test whether the adaptive Euler solver evaluates rates at the correct time."""
+    field = ScalarField(UnitGrid([1]))
+    eq = PDE({"u": "t"})
+
+    # the large tolerance implies two accepted steps, each consisting of two half steps
+    solver = EulerSolver(eq, backend=backend, adaptive=True, tolerance=1)
+    result = Controller(solver, t_range=1, tracker=None).run(field, dt=0.5)
+
+    assert solver.info["steps"] == 2
+    ts = np.array([0, 0.25, 0.5, 0.75])  # times at which the rate is evaluated
+    np.testing.assert_allclose(result.data, 0.25 * ts.sum(), rtol=1e-5)
+
+
+@pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
 @pytest.mark.parametrize("solver", [EulerSolver, MilsteinSolver])
 def test_stochastic_solvers(backend, solver, rng):
     """Test simple version of the stochastic solver."""

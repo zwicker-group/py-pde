@@ -382,10 +382,9 @@ def _make_adaptive_stepper_euler(
 
             if error_rel <= 1:
                 try:
-                    # Keep the original solver semantics: evaluate at the
-                    # accepted candidate state. The time is the current value
-                    # before advancing.
-                    rate = rhs_pde(step_small, _time_array(t))  # type: ignore
+                    # Evaluate the rate at the accepted candidate state and the
+                    # associated time.
+                    rate = rhs_pde(step_small, _time_array(t + dt_step))  # type: ignore
                 except Exception:
                     error_rel = float("nan")
                 else:

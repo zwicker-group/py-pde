@@ -457,7 +457,7 @@ def _make_adaptive_stepper_euler(
             if error_rel <= 1:
                 try:
                     # calculate rate at the putative new state
-                    rate = rhs_pde(step_small, t)
+                    rate = rhs_pde(step_small, t + dt_step)
                 except Exception:
                     # calculating the rate failed => retry with smaller dt
                     error_rel = float("nan")
