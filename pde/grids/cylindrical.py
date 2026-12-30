@@ -286,7 +286,7 @@ class CylindricalSymGrid(GridBase):
                 * `cut_z` or `cut_axial`: values along the axial coordinate for
                   :math:`r=0`.
                 * `project_z` or `project_axial`: average values for each axial
-                  position (radial average).
+                  position (radial average, weighted by the volume of the cells).
                 * `project_r` or `project_radial`: average values for each
                   radial position (axial average)
 
@@ -306,7 +306,8 @@ class CylindricalSymGrid(GridBase):
         elif extract == "project_z" or extract == "project_axial":
             # project on the axial coordinate (average radially)
             axis = 1
-            data_y = (data.mean(axis=-2),)
+            r_vols, _ = self.cell_volume_data
+            data_y = (np.average(data, axis=-2, weights=r_vols),)
             label_y = f"Projection onto {self.axes[1]}"
 
         elif extract == "project_r" or extract == "project_radial":

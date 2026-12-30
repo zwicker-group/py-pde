@@ -131,3 +131,18 @@ def test_cylindrical_mirror_points():
     np.testing.assert_allclose(ps, [[1, 2, -2], [1, 2, 4]])
     ps = list(grid.iter_mirror_points([1, 2, 1], with_self=True))
     np.testing.assert_allclose(ps, [[1, 2, 1], [1, 2, -2], [1, 2, 4]])
+
+
+@pytest.mark.parametrize("r_inner", [0, 1])
+def test_cylindrical_line_projection(r_inner):
+    """Test the averages returned by `get_line_data`."""
+    grid = CylindricalSymGrid((r_inner, 3), (0, 2), [8, 4])
+    field = ScalarField.from_expression(grid, "r**2 + z")
+
+    line_z = field.get_line_data(extract="project_z")
+    expected = field.project("r", method="average")
+    np.testing.assert_allclose(line_z["data_y"][0], expected.data)
+
+    line_r = field.get_line_data(extract="project_r")
+    expected = field.project("z", method="average")
+    np.testing.assert_allclose(line_r["data_y"][0], expected.data)
