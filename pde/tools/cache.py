@@ -133,7 +133,11 @@ def hash_mutable(obj) -> int:
         return hash(obj.tobytes())
 
     if isinstance(obj, slice):
-        return hash((obj.start, obj.stop, obj.step))
+        return hash_mutable((obj.start, obj.stop, obj.step))
+
+    if isinstance(obj, numbers.Number) and obj == -1:
+        # hash(-1) == hash(-2) since CPython reserves the hash value -1 for errors
+        return hash(("negative one", -1))
 
     try:
         # try using the internal hash function

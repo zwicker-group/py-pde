@@ -153,6 +153,16 @@ def test_hash_mutual():
     )
 
 
+@pytest.mark.parametrize("cls", [int, float, complex, np.float64])
+def test_hash_mutable_negative_numbers(cls):
+    """Test that hash_mutable distinguishes -1 and -2."""
+    assert cache.hash_mutable(cls(-1)) != cache.hash_mutable(cls(-2))
+    assert cache.hash_mutable([cls(-1)]) != cache.hash_mutable([cls(-2)])
+    assert cache.hash_mutable(cls(-1)) == cache.hash_mutable(-1)
+    assert cache.hash_mutable(cls(-1)) != cache.hash_mutable("-1")
+    assert cache.hash_mutable(slice(-1)) != cache.hash_mutable(slice(-2))
+
+
 def test_serializer_nonsense():
     """Test whether errors are thrown for wrong input."""
     with pytest.raises(ValueError):
