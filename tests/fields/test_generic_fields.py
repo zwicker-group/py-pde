@@ -751,3 +751,16 @@ def test_complex_random_fields(field_class, correlation, dtype, rng):
 
     with pytest.raises(TypeError):
         field_class.random_normal(grid, mean=1 + 1j, dtype=float)
+
+
+@pytest.mark.parametrize("dtype", [bool, np.uint8, int])
+def test_operators_integer_fields(dtype):
+    """Test whether operators of integer fields return the same as for float fields."""
+    data = [1, 0, 0, 1, 1]
+    field_int = ScalarField(UnitGrid([5]), data, dtype=dtype)
+    field_float = ScalarField(UnitGrid([5]), data, dtype=float)
+    for operator in ["laplace", "gradient", "gradient_squared"]:
+        result = field_int.apply_operator(operator, bc={"value": 0.25})
+        expected = field_float.apply_operator(operator, bc={"value": 0.25})
+        np.testing.assert_allclose(result.data, expected.data)
+    assert field_int.dtype == np.dtype(dtype)
