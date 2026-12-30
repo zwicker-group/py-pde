@@ -232,11 +232,6 @@ def test_pde_vector_scalar(backend, rng):
 @pytest.mark.parametrize("grid", GRIDS)
 def test_compare_swift_hohenberg(backend, grid, rng):
     """Compare custom class to Swift-Hohenberg class."""
-    if backend.name == "torch-mps" and isinstance(
-        grid, (grids.UnitGrid, grids.CylindricalSymGrid)
-    ):
-        pytest.skip("mps device does not work for torch backend for some reason.")
-
     rate, kc2, delta = rng.uniform(0.5, 2, size=3)
     eq1 = SwiftHohenbergPDE(rate=rate, kc2=kc2, delta=delta)
     eq2 = PDE(
@@ -249,10 +244,17 @@ def test_compare_swift_hohenberg(backend, grid, rng):
     assert eq1.complex_valued == eq2.complex_valued
 
     field = ScalarField.random_uniform(grid, rng=rng)
-    res1 = eq1.solve(field, t_range=1, dt=0.01, backend=backend, tracker=None)
-    res2 = eq2.solve(field, t_range=1, dt=0.01, backend=backend, tracker=None)
+    args = {
+        "t_range": 1,
+        "dt": 0.01,
+        "adaptive": True,
+        "backend": backend,
+        "tracker": None,
+    }
+    res1 = eq1.solve(field, **args)
+    res2 = eq2.solve(field, **args)
 
-    res1.assert_field_compatible(res1)
+    res1.assert_field_compatible(res2)
     np.testing.assert_allclose(res1.data, res2.data, rtol=1e-6)
 
 
@@ -639,7 +641,8 @@ def test_pde_time_dependent_bcs(backend):
 
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
-def test_pde_integral(backend, rng):
+@pytest.mark.parametrize("method", ["scipy", "euler"])
+def test_pde_integral(backend, method, rng):
     """Test PDE with integral."""
     grid = grids.UnitGrid([16])
     field = ScalarField.random_uniform(grid, rng=rng)
@@ -651,12 +654,9 @@ def test_pde_integral(backend, rng):
     np.testing.assert_allclose(res, -field.integral)
 
     # test evolution
-    for method in ["scipy", "euler"]:
-        res = eq.solve(
-            field, t_range=1000, solver=method, backend=backend, tracker=None
-        )
-        assert res.integral == pytest.approx(0, abs=1e-2)
-        np.testing.assert_allclose(res.data, field.data - field.magnitude, atol=1e-3)
+    res = eq.solve(field, t_range=100, solver=method, backend=backend, tracker=None)
+    assert res.integral == pytest.approx(0, abs=1e-2)
+    np.testing.assert_allclose(res.data, field.data - field.magnitude, atol=1e-3)
 
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
