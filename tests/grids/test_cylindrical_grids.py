@@ -25,6 +25,7 @@ def test_cylindrical_grid(periodic, r_inner, rng):
     assert grid.shape == (8, 9)
     assert grid.length == pytest.approx(3)
     assert grid.discretization[1] == pytest.approx(1 / 3)
+    assert grid.face_area == pytest.approx(np.pi * (4**2 - r_inner**2))
     assert grid.volume == pytest.approx(3 * np.pi * (4**2 - r_inner**2))
     assert not grid.uniform_cell_volumes
     assert grid.volume == pytest.approx(grid.integrate(1))
@@ -141,8 +142,13 @@ def test_cylindrical_line_projection(r_inner):
 
     line_z = field.get_line_data(extract="project_z")
     expected = field.project("r", method="average")
-    np.testing.assert_allclose(line_z["data_y"][0], expected.data)
+    assert isinstance(line_z["data_y"], np.ndarray)
+    np.testing.assert_allclose(line_z["data_y"], expected.data)
 
     line_r = field.get_line_data(extract="project_r")
     expected = field.project("z", method="average")
-    np.testing.assert_allclose(line_r["data_y"][0], expected.data)
+    assert isinstance(line_r["data_y"], np.ndarray)
+    np.testing.assert_allclose(line_r["data_y"], expected.data)
+
+    field.plot(kind="line", extract="project_z")
+    field.plot(kind="line", extract="project_r")
