@@ -109,6 +109,11 @@ DOCSTRING_REPLACEMENTS["ARG_BOUNDARIES_OPTIONAL"] = (
     + "If the special value `None` is given, no boundary conditions are enforced. The "
     "user then needs to ensure that the ghost cells are set accordingly. "
 )
+DOCSTRING_REPLACEMENTS["ARG_BOUNDARIES_OPERATOR"] = (
+    DOCSTRING_REPLACEMENTS["ARG_BOUNDARIES_OPTIONAL"]
+    + "The default 'auto' selects periodic conditions when all axes are periodic; "
+    "otherwise, boundary conditions must be specified explicitly. "
+)
 DOCSTRING_REPLACEMENTS = {k: v[1:-1] for k, v in DOCSTRING_REPLACEMENTS.items()}
 
 

@@ -197,7 +197,7 @@ class ScalarField(DataFieldBase):
     @fill_in_docstring
     def laplace(
         self,
-        bc: BoundariesData | None,
+        bc: BoundariesData | None = "auto",
         out: ScalarField | None = None,
         **kwargs,
     ) -> ScalarField:
@@ -206,7 +206,7 @@ class ScalarField(DataFieldBase):
         Args:
             bc:
                 The boundary conditions applied to the field.
-                {ARG_BOUNDARIES_OPTIONAL}
+                {ARG_BOUNDARIES_OPERATOR}
             out (ScalarField, optional):
                 Optional scalar field to which the  result is written.
             **kwargs:
@@ -220,7 +220,7 @@ class ScalarField(DataFieldBase):
     @fill_in_docstring
     def gradient_squared(
         self,
-        bc: BoundariesData | None,
+        bc: BoundariesData | None = "auto",
         out: ScalarField | None = None,
         **kwargs,
     ) -> ScalarField:
@@ -231,7 +231,7 @@ class ScalarField(DataFieldBase):
         Args:
             bc:
                 The boundary conditions applied to the field.
-                {ARG_BOUNDARIES_OPTIONAL}
+                {ARG_BOUNDARIES_OPERATOR}
             out (ScalarField, optional):
                 Optional scalar field to which the result is written.
             **kwargs:
@@ -246,7 +246,7 @@ class ScalarField(DataFieldBase):
     @fill_in_docstring
     def gradient(
         self,
-        bc: BoundariesData | None,
+        bc: BoundariesData | None = "auto",
         out: VectorField | None = None,
         **kwargs,
     ) -> VectorField:
@@ -255,7 +255,7 @@ class ScalarField(DataFieldBase):
         Args:
             bc:
                 The boundary conditions applied to the field.
-                {ARG_BOUNDARIES_OPTIONAL}
+                {ARG_BOUNDARIES_OPERATOR}
             out (VectorField, optional):
                 Optional vector field to which the result is written.
             **kwargs:

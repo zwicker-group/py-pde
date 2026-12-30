@@ -15,6 +15,7 @@ from pde import (
 )
 from pde.grids import CylindricalSymGrid, PolarSymGrid, SphericalSymGrid, UnitGrid
 from pde.grids._mesh import GridMesh, _get_optimal_decomposition
+from pde.grids.boundaries.local import BCDataError
 from pde.tools import mpi
 
 GRIDS = [
@@ -49,6 +50,22 @@ def test_generic_meshes(grid, decomposition):
     mesh = GridMesh.from_grid(grid, decomposition)
     assert len(mesh) == mpi.size
     mesh.plot(action="close")
+
+
+@pytest.mark.parametrize("periodic", [[True, True], [True, False]])
+def test_auto_boundary_conditions_on_mesh(periodic):
+    """Automatic conditions use global rather than subgrid periodicity."""
+    grid = UnitGrid([8, 8], periodic=periodic)
+    mesh = GridMesh.from_grid(grid, [2, 1])
+    subgrid = mesh.current_grid
+    assert not subgrid.periodic[0]
+    if all(periodic):
+        assert subgrid.get_boundary_conditions(
+            "auto"
+        ) == subgrid.get_boundary_conditions("periodic")
+    else:
+        with pytest.raises(BCDataError, match=r"boundary conditions.*y"):
+            subgrid.get_boundary_conditions("auto")
 
 
 @pytest.mark.parametrize("decomp", ["auto", (1, 1), (2, 1), (1, 2), (2, 2)])

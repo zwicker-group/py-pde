@@ -122,6 +122,23 @@ def test_natural_boundary_conditions(cond, is_value):
             assert bc[1] == BoundaryPair.from_data(g, 1, "derivative")
 
 
+@pytest.mark.parametrize("periodic", [[False, False], [True, False], [True, True]])
+def test_auto_boundary_conditions(periodic):
+    """Automatic boundary conditions require every axis to be periodic."""
+    grid = UnitGrid([3, 4], periodic=periodic)
+    if all(periodic):
+        auto = grid.get_boundary_conditions("auto")
+        assert auto == grid.get_boundary_conditions("periodic")
+        anti = grid.get_boundary_conditions("anti-periodic")
+        assert all(not bc.flip_sign for bc in auto)
+        assert all(bc.flip_sign for bc in anti)
+    else:
+        with pytest.raises(BCDataError, match=r"boundary conditions.*y"):
+            grid.get_boundary_conditions("auto")
+        with pytest.raises(BCDataError, match=r"boundary conditions.*y"):
+            grid.make_operator("laplace", backend="scipy")
+
+
 def test_special_cases():
     """Test some special boundary conditions."""
     g = UnitGrid([5])

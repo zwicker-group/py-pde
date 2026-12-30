@@ -281,6 +281,20 @@ class BoundariesList(BoundariesBase):
         if isinstance(data, str):
             # a string implies the same boundary condition for all axes
 
+            if data == "auto":
+                nonperiodic = [
+                    axis
+                    for axis, periodic in zip(grid.axes, grid.periodic, strict=True)
+                    if not periodic
+                ]
+                if nonperiodic:
+                    msg = (
+                        "Specify boundary conditions explicitly for non-periodic "
+                        f"axes: {', '.join(nonperiodic)}."
+                    )
+                    raise BCDataError(msg)
+                data = "periodic"
+
             if data.startswith("auto_periodic_"):
                 # initialize boundary condition that could be periodic
                 bc = data[len("auto_periodic_") :]

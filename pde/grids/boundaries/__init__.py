@@ -99,6 +99,11 @@ For example,
 enforces periodic boundary conditions on the first axis, while the second one
 has standard Neumann conditions.
 
+Differential operators default to :code:`bc="auto"`, which selects periodic boundary
+conditions when every discretized axis is periodic. If any axis is non-periodic,
+boundary conditions must be specified explicitly. Passing :code:`bc=None` to a field
+operator instead leaves its ghost cells unchanged.
+
 Note:
     Derivatives are given relative to the outward normal vector, such that positive
     derivatives correspond to a function that increases across the boundary.

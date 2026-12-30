@@ -18,6 +18,7 @@ from pde.grids import (
     SphericalSymGrid,
     UnitGrid,
 )
+from pde.grids.boundaries.local import BCDataError
 from pde.tools.misc import module_available
 
 
@@ -776,6 +777,43 @@ def test_operators_integer_fields(dtype):
         expected = field_float.apply_operator(operator, bc={"value": 0.25})
         np.testing.assert_allclose(result.data, expected.data)
     assert field_int.dtype == np.dtype(dtype)
+
+
+@pytest.mark.parametrize(
+    ("field_class", "method"),
+    [
+        (ScalarField, "laplace"),
+        (ScalarField, "gradient"),
+        (ScalarField, "gradient_squared"),
+        (VectorField, "laplace"),
+        (VectorField, "gradient"),
+        (VectorField, "divergence"),
+        (Tensor2Field, "divergence"),
+    ],
+)
+def test_operator_auto_boundary_conditions(field_class, method, rng):
+    """Default operators use periodic boundaries only on fully periodic grids."""
+    field = field_class.random_normal(UnitGrid([4, 5], periodic=True), rng=rng)
+    operator = getattr(field, method)
+    backend = "numba" if method == "gradient_squared" else "scipy"
+    expected = operator("periodic", backend=backend)
+    np.testing.assert_allclose(operator(backend=backend).data, expected.data)
+    np.testing.assert_allclose(operator("auto", backend=backend).data, expected.data)
+
+    field.set_ghost_cells("periodic")
+    np.testing.assert_allclose(operator(None, backend=backend).data, expected.data)
+    field._data_full[..., 0, :] = 7
+    ghost_cells = field._data_full.copy()
+    result = operator(None, backend=backend)
+    np.testing.assert_array_equal(field._data_full, ghost_cells)
+    assert not np.allclose(result.data, expected.data)
+
+    field = field_class(UnitGrid([4, 5], periodic=[True, False]))
+    with pytest.raises(BCDataError, match=r"boundary conditions.*y"):
+        getattr(field, method)(backend=backend)
+    if field_class is ScalarField and method == "laplace":
+        with pytest.raises(BCDataError, match=r"boundary conditions.*y"):
+            field.apply_operator("laplace", backend=backend)
 
 
 @pytest.mark.parametrize("backend", ["numba", "scipy"])
