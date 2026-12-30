@@ -508,6 +508,26 @@ def test_expression_bc_polar_grid():
     assert state._data_full[0] == state._data_full[-1] == 2
 
 
+@pytest.mark.parametrize(
+    ("bc1", "bc2"),
+    [
+        ({"value_expression": "x"}, {"value_expression": "2 * x"}),
+        (
+            {"type": "value_expression", "value": "value", "value_cell": -1},
+            {"type": "value_expression", "value": "value", "value_cell": -2},
+        ),
+        ({"type": "user_value"}, {"type": "user_derivative"}),
+    ],
+)
+def test_bc_equality_without_const_value(bc1, bc2):
+    """Test comparing boundary conditions that do not store a constant value."""
+    grid = UnitGrid([4])
+    bcs = grid.get_boundary_conditions(bc1)
+    assert bcs == grid.get_boundary_conditions(bc1)
+    assert bcs != grid.get_boundary_conditions(bc2)
+    assert bcs != grid.get_boundary_conditions("value")
+
+
 @pytest.mark.parametrize("dim", [1, 2])
 @pytest.mark.parametrize("compiled", [True, False])
 def test_expression_bc_specific_value(dim, compiled):

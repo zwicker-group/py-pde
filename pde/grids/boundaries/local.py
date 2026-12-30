@@ -329,7 +329,6 @@ class BCBase(metaclass=ABCMeta):
             self.__class__ == other.__class__
             and self.grid == other.grid
             and self.axis == other.axis
-            and self.homogeneous == other.homogeneous
             and self.rank == other.rank
             and self.normal == other.normal
         )
@@ -1399,7 +1398,11 @@ class ConstBCBase(BCBase):
         """
         if not isinstance(other, self.__class__):
             return NotImplemented
-        return super().__eq__(other) and np.array_equal(self.value, other.value)
+        return (
+            super().__eq__(other)
+            and self.homogeneous == other.homogeneous
+            and np.array_equal(self.value, other.value)
+        )
 
     @property
     def value(self) -> NumericArray:
