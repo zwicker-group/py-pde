@@ -537,7 +537,13 @@ class PDEBase(metaclass=ABCMeta):
                 self._logger.warning("Solver is not an instance of `SolverBase`.")
 
         elif isinstance(solver, str):
-            if solver in {"euler", "explicit", "explicit_mpi", "runge-kutta"}:
+            if solver in {
+                "euler",
+                "explicit",
+                "explicit_mpi",
+                "runge-kutta",
+                "runge-kutta-legendre",
+            }:
                 # Use an adaptive solver in the default case of an explicit solver
                 # when no time step is specified and use a fixed time step otherwise
                 kwargs.setdefault("adaptive", dt is None)

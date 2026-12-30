@@ -17,6 +17,7 @@ from ...solvers import (
     CrankNicolsonSolver,
     EulerSolver,
     ImplicitSolver,
+    RungeKuttaLegendreSolver,
     RungeKuttaSolver,
     ScipySolver,
 )
@@ -40,6 +41,7 @@ TESTED_SOLVERS = [
     CrankNicolsonSolver,
     EulerSolver,
     ImplicitSolver,
+    RungeKuttaLegendreSolver,
     RungeKuttaSolver,
     ScipySolver,
 ]
