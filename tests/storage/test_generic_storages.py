@@ -163,6 +163,7 @@ def test_storing_extract_range(atol, can_clear, storage_factory):
     s1.end_writing()
 
     np.testing.assert_equal(s1[0].data, 0)
+    np.testing.assert_equal(s1[np.int64(0)].data, 0)
     if not isinstance(s1, MovieStorage):
         # skip the following for MovieStorage, because these tests are slow
         np.testing.assert_equal(s1[1].data, 2)

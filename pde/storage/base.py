@@ -283,8 +283,8 @@ class StorageBase(metaclass=ABCMeta):
 
     def __getitem__(self, key: int | slice) -> FieldBase | list[FieldBase]:
         """Return field at given index or a list of fields for a slice."""
-        if isinstance(key, int):
-            return self._get_field(key)
+        if isinstance(key, (int, np.integer)):
+            return self._get_field(int(key))
         if isinstance(key, slice):
             return [self._get_field(i) for i in range(*key.indices(len(self)))]
         msg = "Unknown key type"

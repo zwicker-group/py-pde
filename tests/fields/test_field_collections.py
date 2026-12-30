@@ -67,6 +67,7 @@ def test_collections(rng):
     assert fields[0] is fields["sf"]
     assert fields[1] is fields["vf"]
     assert fields[2] is fields["tf"]
+    assert fields[np.int64(1)] is fields["vf"]
     with pytest.raises(KeyError):
         fields["42"]
 
@@ -85,6 +86,8 @@ def test_collections(rng):
 
     fields["sf"] = 2.0
     np.testing.assert_allclose(fields[0].data, 2)
+    fields[np.int64(0)] = 3.0
+    np.testing.assert_allclose(fields[0].data, 3)
     with pytest.raises(KeyError):
         fields["42"] = 0
 
@@ -264,6 +267,8 @@ def test_field_labels():
     assert fc.labels[:] == ["c", "b"]
     fc.labels[0:1] = "d"
     assert fc.labels == ["d", "b"]
+    fc.labels[np.int64(1)] = "e"
+    assert fc.labels[np.int64(1)] == "e"
 
     fc.labels[:] = "a"
     assert fc.labels == ["a", "a"]

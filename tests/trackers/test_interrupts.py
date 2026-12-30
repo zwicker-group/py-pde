@@ -44,6 +44,14 @@ def test_interrupt_constant():
     assert ival.dt == 2
 
 
+@pytest.mark.parametrize("dt", [2, 2.0, np.int64(2), np.int32(2), np.float32(2)])
+def test_parse_interrupt_number(dt):
+    """Test that all real numbers define the interval of constant interrupts."""
+    ival = parse_interrupt(dt)
+    assert isinstance(ival, ConstantInterrupts)
+    assert ival.dt == 2
+
+
 def test_interrupt_tstart():
     """Test the t_start argument of interrupts."""
     ival = ConstantInterrupts(dt=2, t_start=7)
