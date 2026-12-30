@@ -82,6 +82,23 @@ def test_split_fields(decomp, rng):
     assert field == field_comb
 
 
+@pytest.mark.parametrize("radius", [4, (1, 5)])
+@pytest.mark.parametrize("decomp", [(2, 1), (1, 2), (2, 2)])
+def test_split_cylindrical_grid(radius, decomp, rng):
+    """Test splitting cylindrical grids, including along the radial axis."""
+    grid = CylindricalSymGrid(radius, (0, 3), 8)
+    mesh = GridMesh.from_grid(grid, decomp)
+    assert mesh.shape == decomp
+    assert sum(subgrid.volume for subgrid in mesh.subgrids.flat) == pytest.approx(
+        grid.volume
+    )
+
+    field = ScalarField.random_uniform(grid, rng=rng)
+    subfields = [mesh.extract_subfield(field, node_id) for node_id in range(len(mesh))]
+    field_comb = mesh.combine_field_data([f.data for f in subfields])
+    np.testing.assert_array_equal(field_comb, field.data)
+
+
 @pytest.mark.multiprocessing
 @pytest.mark.parametrize("decomp", ["auto", (-1,), (-1, 1), (1, -1)])
 @pytest.mark.parametrize("dtype", [int, float, complex])

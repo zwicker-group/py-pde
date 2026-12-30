@@ -48,6 +48,16 @@ def test_cylindrical_grid(periodic, r_inner, rng):
     assert "laplace" in grid.operators
 
 
+@pytest.mark.parametrize("periodic", [True, False])
+@pytest.mark.parametrize("r_inner", [0, 2])
+def test_cylindrical_grid_from_bounds(periodic, r_inner):
+    """Test creating cylindrical grids with and without a hole from bounds."""
+    grid = CylindricalSymGrid((r_inner, 4), (-1, 2), (8, 9), periodic_z=periodic)
+    grid2 = CylindricalSymGrid.from_bounds(grid.axes_bounds, grid.shape, grid.periodic)
+    assert grid2 == grid
+    assert grid2.has_hole == (r_inner > 0)
+
+
 def test_cylindrical_to_cartesian():
     """Test conversion of cylindrical grid to Cartesian."""
     expr_cyl = "cos(z / 2) / (1 + r**2)"

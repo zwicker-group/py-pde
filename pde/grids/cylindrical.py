@@ -175,10 +175,7 @@ class CylindricalSymGrid(GridBase):
             :class:`CylindricalSymGrid`: grid representing the region chosen by bounds
         """
         radii, bounds_z = bounds
-        if radii[0] != 0:
-            msg = "Cylinders with hollow core are not implemented."
-            raise NotImplementedError(msg)
-        return cls(radii[1], bounds_z, shape, periodic_z=periodic[1])
+        return cls(radii, bounds_z, shape, periodic_z=periodic[1])
 
     @property
     def has_hole(self) -> bool:
