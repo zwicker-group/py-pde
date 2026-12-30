@@ -113,6 +113,17 @@ def test_cylindrical_grid_serialization(radius):
         assert restored.volume == pytest.approx(grid.volume)
 
 
+@pytest.mark.parametrize(("periodic_z", "dz"), [(False, 2.5), (True, -0.5)])
+def test_cylindrical_difference_vector(periodic_z, dz):
+    """Test that periodicity wraps z and leaves transverse displacements intact."""
+    grid = CylindricalSymGrid(2, (0, 3), (4, 6), periodic_z=periodic_z)
+    p1 = np.array([0.0, -1.0, 0.25])
+    p2 = np.array([0.0, 1.0, 2.75])
+    diff = grid.difference_vector(p1, p2, coords="cartesian")
+    np.testing.assert_allclose(diff, [0, 2, dz])
+    assert grid.distance([1, 0.25], [1, 2.75]) == pytest.approx(abs(dz))
+
+
 def test_cylindrical_mirror_points():
     """Test that mirror points are shifted along the z-axis."""
     grid = CylindricalSymGrid(2, (0, 3), (2, 2), periodic_z=True)

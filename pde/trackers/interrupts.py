@@ -225,6 +225,11 @@ class LogarithmicInterrupts(ConstantInterrupts):
         b = self.dt_initial / (self.factor - 1)
         return a + b * self.factor**iteration
 
+    def initialize(self, t: float) -> float:
+        # reset the duration, which grows during a simulation
+        self.dt = self.dt_initial / self.factor
+        return super().initialize(t)
+
     def next(self, t: float) -> float:
         self.dt *= self.factor
         return super().next(t)
@@ -271,6 +276,7 @@ class GeometricInterrupts(InterruptsBase):
         return self.scale * self.factor**iteration
 
     def initialize(self, t: float) -> float:
+        self._t_next = None  # forget interrupts of previous simulations
         return self.next(t)
 
     def next(self, t: float) -> float:
@@ -368,9 +374,9 @@ def parse_interrupt(data: InterruptData) -> InterruptsBase:
         # is already the correct class
         return data
 
-    if isinstance(data, (int, float)):
+    if isinstance(data, (int, float, np.integer, np.floating)):
         # is a number, so we assume a constant interrupt of that duration
-        return ConstantInterrupts(data)
+        return ConstantInterrupts(float(data))
 
     if isinstance(data, str):
         # a string is either a special geometric sequence of a time duration

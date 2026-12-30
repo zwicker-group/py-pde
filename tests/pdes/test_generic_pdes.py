@@ -79,6 +79,21 @@ def test_kpz_interface_exact_solution():
     np.testing.assert_allclose(result.data, height(1), atol=1e-3)
 
 
+@pytest.mark.parametrize("backend", ["numba", "torch", "jax"], indirect=True)
+def test_kuramoto_sivashinsky_inhomogeneous_bc(backend):
+    """Test that `bc_lap` is applied to the Laplacian of the field."""
+    eq = pdes.KuramotoSivashinskyPDE(bc={"value": 0}, bc_lap={"value": 1})
+    state = ScalarField(UnitGrid([4]))
+    # the Laplacian of the zero field vanishes, so only the boundary values of
+    # `bc_lap` contribute to `-laplace(laplace(c))`
+    expected = [-2, 0, 0, -2]
+    np.testing.assert_allclose(eq.evolution_rate(state).data, expected)
+
+    rhs = eq.make_pde_rhs(state, backend=backend)
+    res = backend._apply_function(rhs, state.data, 0)
+    np.testing.assert_allclose(res, expected)
+
+
 def test_pde_automatic_adaptive_solver():
     """Test whether adaptive solver is enabled as expected."""
     eq = pdes.DiffusionPDE()

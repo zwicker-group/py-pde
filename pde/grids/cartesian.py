@@ -508,8 +508,8 @@ class UnitGrid(CartesianGrid):
                 either a list of booleans defining periodicity for each individual axis
                 or a single boolean value specifying the same periodicity for all axes.
         """
-        if isinstance(shape, int):
-            shape = [shape]
+        if isinstance(shape, (int, np.integer)):
+            shape = [int(shape)]
         super().__init__([(0, s) for s in shape], shape, periodic)
         self.cuboid = Cuboid(np.zeros(self.dim), self.shape)
         self._discretization = np.ones(self.dim)

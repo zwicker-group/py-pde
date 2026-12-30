@@ -44,6 +44,14 @@ def test_interrupt_constant():
     assert ival.dt == 2
 
 
+@pytest.mark.parametrize("dt", [2, 2.0, np.int64(2), np.int32(2), np.float32(2)])
+def test_parse_interrupt_number(dt):
+    """Test that all real numbers define the interval of constant interrupts."""
+    ival = parse_interrupt(dt)
+    assert isinstance(ival, ConstantInterrupts)
+    assert ival.dt == 2
+
+
 def test_interrupt_tstart():
     """Test the t_start argument of interrupts."""
     ival = ConstantInterrupts(dt=2, t_start=7)
@@ -213,3 +221,21 @@ def test_fixed_interrupt_accuracy():
     )
 
     np.testing.assert_allclose(storage.times, t_storage)
+
+
+@pytest.mark.parametrize(
+    ("interrupt", "times"),
+    [
+        (ConstantInterrupts(2), [0, 2, 4]),
+        (FixedInterrupts([1, 3, 5]), [1, 3, 5]),
+        (LogarithmicInterrupts(1, factor=2), [0, 1, 3, 7]),
+        (GeometricInterrupts(1, factor=2), [1, 2, 4, 8]),
+    ],
+)
+def test_interrupt_reinitialize(interrupt, times):
+    """Test that initializing interrupts again restarts their sequence."""
+    for _ in range(2):
+        t = interrupt.initialize(0)
+        for expected in times:
+            assert t == pytest.approx(expected)
+            t = interrupt.next(t)

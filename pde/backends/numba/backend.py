@@ -1372,7 +1372,10 @@ class NumbaBackend(NumpyBackend):
         import sympy
         from sympy.printing.pycode import PythonCodePrinter
 
-        from ...tools.expressions import SPECIAL_FUNCTIONS
+        from ...tools.expressions import (
+            SPECIAL_FUNCTIONS,
+            ArrayFunctionPrinterMixin,
+        )
 
         # collect all the user functions
         user_functions = expression.user_funcs.copy()
@@ -1391,7 +1394,7 @@ class NumbaBackend(NumpyBackend):
 
         # initialize the printer that deals with numpy arrays correctly
 
-        class ListArrayPrinter(PythonCodePrinter):
+        class ListArrayPrinter(ArrayFunctionPrinterMixin, PythonCodePrinter):
             """Special sympy printer returning arrays as lists."""
 
             def _print_ImmutableDenseNDimArray(self, arr):

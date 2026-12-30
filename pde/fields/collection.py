@@ -168,7 +168,7 @@ class FieldCollection(FieldBase):
         label is returned, respectively. If `index` is a :class:`slice`, a collection is
         returned. In this case the field data is copied.
         """
-        if isinstance(index, int):
+        if isinstance(index, (int, np.integer)):
             # simple numerical index -> return single field
             return self.fields[index]
 
@@ -201,7 +201,7 @@ class FieldCollection(FieldBase):
         # We need to load the field and set data explicitly
         # WARNING: Do not use `self.fields[index] = value`, since this would
         # break the connection between the data fields
-        if isinstance(index, int):
+        if isinstance(index, (int, np.integer)):
             # simple numerical index
             self.fields[index].data = value
 
@@ -336,8 +336,8 @@ class FieldCollection(FieldBase):
             if not issubclass(field_class, DataFieldBase):
                 msg = "Individual fields must be of type DataFieldBase."
                 raise TypeError(msg)
-            field = field_class(grid)
-            end = start + grid.num_axes**field.rank
+            field = field_class(grid, dtype=data.dtype)
+            end = start + grid.dim**field.rank
             if with_ghost_cells:
                 field._data_flat = data[start:end]
             else:
@@ -1337,7 +1337,7 @@ class _FieldLabels:
 
     def __getitem__(self, index: int | slice) -> str | list[str | None] | None:
         """Return one or many labels of a field in the collection."""
-        if isinstance(index, int):
+        if isinstance(index, (int, np.integer)):
             return self.collection[index].label
         if isinstance(index, slice):
             return list(self)[index]
@@ -1346,7 +1346,7 @@ class _FieldLabels:
 
     def __setitem__(self, index: int | slice, value: str | list[str | None] | None):
         """Change one or many labels of a field in the collection."""
-        if isinstance(index, int):
+        if isinstance(index, (int, np.integer)):
             self.collection.fields[index].label = value  # type: ignore
         elif isinstance(index, slice):
             fields = self.collection.fields[index]

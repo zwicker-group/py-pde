@@ -163,6 +163,7 @@ def test_storing_extract_range(atol, can_clear, storage_factory):
     s1.end_writing()
 
     np.testing.assert_equal(s1[0].data, 0)
+    np.testing.assert_equal(s1[np.int64(0)].data, 0)
     if not isinstance(s1, MovieStorage):
         # skip the following for MovieStorage, because these tests are slow
         np.testing.assert_equal(s1[1].data, 2)
@@ -397,6 +398,10 @@ def test_storage_view(atol, can_clear, storage_factory, rng):
     np.testing.assert_allclose(view.times, range(3))
     assert len(view) == 3
     np.testing.assert_allclose(view[0].data, f1.data, atol=atol)
+    fields = StorageView(store, field="b")[1:]
+    assert len(fields) == 2
+    for field in fields:
+        np.testing.assert_allclose(field.data, f2.data, atol=atol)
     for field in view:
         np.testing.assert_allclose(field.data, f1.data, atol=atol)
     for i, (j, field) in enumerate(view.items()):

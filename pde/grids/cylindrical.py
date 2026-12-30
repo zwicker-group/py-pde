@@ -261,8 +261,14 @@ class CylindricalSymGrid(GridBase):
     def difference_vector(
         self, p1: FloatingArray, p2: FloatingArray, *, coords: CoordsType = "grid"
     ) -> FloatingArray:
+        # The difference vector has Cartesian components (x, y, z).
+        r = self.axes_bounds[0][1]
         return self._difference_vector(
-            p1, p2, coords=coords, periodic=self.periodic, axes_bounds=self.axes_bounds
+            p1,
+            p2,
+            coords=coords,
+            periodic=(False, False, self._periodic_z),
+            axes_bounds=((-r, r), (-r, r), self.axes_bounds[1]),
         )
 
     def get_line_data(

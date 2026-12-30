@@ -138,9 +138,11 @@ class KuramotoSivashinskyPDE(SDEBase):
 
         def pde_rhs(state_data, t=0):
             """Evaluate right hand side of PDE."""
-            result = -laplace(state_data, args=TimeArgs(t=t))
-            result += nu_value * laplace2(result, args=TimeArgs(t=t))
-            result -= 0.5 * gradient_sq(state_data, args=TimeArgs(t=t))
-            return result
+            state_lap = laplace(state_data, args=TimeArgs(t=t))
+            return (
+                -nu_value * laplace2(state_lap, args=TimeArgs(t=t))
+                - state_lap
+                - 0.5 * gradient_sq(state_data, args=TimeArgs(t=t))
+            )
 
         return pde_rhs
