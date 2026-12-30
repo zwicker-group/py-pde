@@ -270,22 +270,16 @@ class PDE(SDEBase):
         self.complex_valued = complex_valued
 
         # setup boundary conditions
-        bc = set_default_bc(bc, self.default_bc)
         if bc_ops is None:
-            bcs = {"*:*": bc}
-        elif isinstance(bc_ops, dict):
-            bcs = dict(bc_ops)
-            if "*:*" in bcs and bc != "auto_periodic_neumann":
-                self._logger.warning("Found default BCs in `bcs` and `bc_ops`")
-            bcs["*:*"] = bc  # append default boundary conditions
-        else:
+            bc_ops = {}
+        elif not isinstance(bc_ops, dict):
             msg = f'`bc_ops` must be a dictionary, but got {type(bc_ops)}"'
             raise TypeError(msg)
 
         self.bcs: dict[str, Any] = {}
-        for key_str, value in bcs.items():
+        for key_str, value in bc_ops.items():
             # split on . and :
-            parts = re.split(r"\.|:", key_str)
+            parts = key_str.split(":")
             if len(parts) == 1:
                 if len(self.variables):
                     key = f"{self.variables[0]}:{key_str}"
@@ -303,6 +297,15 @@ class PDE(SDEBase):
             if key in self.bcs:
                 self._logger.warning("Two boundary conditions for key %s", key)
             self.bcs[key] = value
+
+        # append general conditions last, so the specialized ones take precedence
+        general_bc = self.bcs.pop("*:*", None)
+        if general_bc is not None:
+            if bc is None:
+                bc = general_bc
+            else:
+                self._logger.warning("Found default BCs in `bcs` and `bc_ops`")
+        self.bcs["*:*"] = set_default_bc(bc, self.default_bc)
 
         # save information for easy inspection
         self.diagnostics["pde"] = {
