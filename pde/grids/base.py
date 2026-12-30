@@ -1223,7 +1223,7 @@ class GridBase(metaclass=ABCMeta):
     def make_operator(
         self,
         operator: str | OperatorInfo,
-        bc: BoundariesData,
+        bc: BoundariesData = "auto",
         *,
         backend: str | BackendBase[TNativeArray] = "default",
         dtype: DTypeLike | None = None,
@@ -1238,7 +1238,7 @@ class GridBase(metaclass=ABCMeta):
                 from the :attr:`~pde.grids.base.GridBase.operators` attribute.
             bc (str or list or tuple or dict):
                 The boundary conditions applied to the field.
-                {ARG_BOUNDARIES}
+                {ARG_BOUNDARIES_OPERATOR}
             backend (str):
                 The backend to use for making the operator
             dtype (numpy dtype):

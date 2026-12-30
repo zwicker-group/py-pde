@@ -321,14 +321,17 @@ class VectorField(DataFieldBase):
 
     @fill_in_docstring
     def divergence(
-        self, bc: BoundariesData | None, out: ScalarField | None = None, **kwargs
+        self,
+        bc: BoundariesData | None = "auto",
+        out: ScalarField | None = None,
+        **kwargs,
     ) -> ScalarField:
         """Apply divergence operator and return result as a field.
 
         Args:
             bc:
                 The boundary conditions applied to the field.
-                {ARG_BOUNDARIES_OPTIONAL}
+                {ARG_BOUNDARIES_OPERATOR}
             out (ScalarField, optional):
                 Optional scalar field to which the  result is written.
             **kwargs:
@@ -342,7 +345,7 @@ class VectorField(DataFieldBase):
     @fill_in_docstring
     def gradient(
         self,
-        bc: BoundariesData | None,
+        bc: BoundariesData | None = "auto",
         out: Tensor2Field | None = None,
         **kwargs,
     ) -> Tensor2Field:
@@ -356,7 +359,7 @@ class VectorField(DataFieldBase):
             bc:
                 The boundary conditions applied to the field. Boundary conditions need
                 to determine all components of the vector field.
-                {ARG_BOUNDARIES_OPTIONAL}
+                {ARG_BOUNDARIES_OPERATOR}
             out (Tensor2Field, optional):
                 Optional tensor field to which the result is written.
             **kwargs:
@@ -369,7 +372,10 @@ class VectorField(DataFieldBase):
 
     @fill_in_docstring
     def laplace(
-        self, bc: BoundariesData | None, out: VectorField | None = None, **kwargs
+        self,
+        bc: BoundariesData | None = "auto",
+        out: VectorField | None = None,
+        **kwargs,
     ) -> VectorField:
         r"""Apply vector Laplace operator and return result as a field.
 
@@ -384,7 +390,7 @@ class VectorField(DataFieldBase):
         Args:
             bc:
                 The boundary conditions applied to the field.
-                {ARG_BOUNDARIES_OPTIONAL}
+                {ARG_BOUNDARIES_OPERATOR}
             out (VectorField, optional):
                 Optional vector field to which the  result is written.
             **kwargs:

@@ -844,7 +844,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
     def apply_operator(
         self,
         operator: str,
-        bc: BoundariesData | None,
+        bc: BoundariesData | None = "auto",
         out: DataFieldBase | None = None,
         *,
         label: str | None = None,
@@ -860,7 +860,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
                 the same operators.
             bc:
                 Boundary conditions applied to the field before applying the operator.
-                {ARG_BOUNDARIES_OPTIONAL}
+                {ARG_BOUNDARIES_OPERATOR}
             out (:class:`DataFieldBase`, optional):
                 Optional field to which the  result is written.
             label (str, optional):

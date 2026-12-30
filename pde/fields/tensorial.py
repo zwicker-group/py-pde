@@ -264,7 +264,10 @@ class Tensor2Field(DataFieldBase):
 
     @fill_in_docstring
     def divergence(
-        self, bc: BoundariesData | None, out: VectorField | None = None, **kwargs
+        self,
+        bc: BoundariesData | None = "auto",
+        out: VectorField | None = None,
+        **kwargs,
     ) -> VectorField:
         r"""Apply tensor divergence and return result as a field.
 
@@ -277,7 +280,7 @@ class Tensor2Field(DataFieldBase):
         Args:
             bc:
                 The boundary conditions applied to the field.
-                {ARG_BOUNDARIES_OPTIONAL}
+                {ARG_BOUNDARIES_OPERATOR}
             out (VectorField, optional):
                 Optional vector field to which the result is written.
             **kwargs:

@@ -22,6 +22,22 @@ ALL_BACKENDS = [
 ]
 
 
+@pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
+def test_auto_periodic_operator(backend):
+    """Default boundary conditions match explicit periodic conditions."""
+    grid = UnitGrid([4, 5], periodic=True)
+    field = ScalarField(grid, np.arange(20, dtype=float).reshape(grid.shape))
+    expected = field.laplace("periodic", backend=backend).data
+    np.testing.assert_allclose(field.laplace(backend=backend).data, expected)
+    np.testing.assert_allclose(
+        field.apply_operator("laplace", backend=backend).data, expected
+    )
+    for bc in [{}, {"bc": "auto"}, {"bc": "periodic"}]:
+        op = grid.make_operator("laplace", backend=backend, **bc)
+        result = backend.native_to_numpy(op(backend.numpy_to_native(field.data)))
+        np.testing.assert_allclose(result, expected)
+
+
 def _get_random_grid_bcs(ndim: int, dx="random", periodic="random", rank=0):
     """Create a random Cartesian grid with auto_periodic_neumann bcs."""
     rng = np.random.default_rng(0)
