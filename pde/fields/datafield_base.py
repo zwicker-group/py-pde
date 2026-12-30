@@ -883,8 +883,12 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         operator_info = backend_impl.get_operator_info(self.grid, operator)
         out_cls = self.get_class_by_rank(operator_info.rank_out)
 
-        # derivatives of integer data and boundary values are generally not integers
-        field = self.copy(dtype=float) if self.data.dtype.kind in "biu" else self
+        # derivatives of integer data and boundary values are generally not integers, so
+        # we force the output to be of float dtype if it is not already a float dtype.
+        if np.issubdtype(self.data.dtype, np.inexact):
+            field = self
+        else:
+            field = self.copy(dtype=float)
 
         # impose boundary conditions on the input
         if bc is not None:
