@@ -199,10 +199,15 @@ class CylindricalSymGrid(GridBase):
         return self.axes_bounds[1][1] - self.axes_bounds[1][0]
 
     @property
+    def face_area(self) -> float:
+        """float: area of a single top or bottom face (annulus or circle)"""
+        r_inner, r_outer = self.axes_bounds[0]
+        return float(np.pi * (r_outer**2 - r_inner**2))
+
+    @property
     def volume(self) -> float:
         """float: total volume of the grid"""
-        r_inner, r_outer = self.axes_bounds[0]
-        return float(np.pi * self.length * (r_outer**2 - r_inner**2))
+        return self.face_area * self.length
 
     def get_random_point(
         self,
@@ -284,35 +289,35 @@ class CylindricalSymGrid(GridBase):
                 are (default is `cut_axial`):
 
                 * `cut_z` or `cut_axial`: values along the axial coordinate for
-                  :math:`r=0`.
+                  the innermost support point.
                 * `project_z` or `project_axial`: average values for each axial
-                  position (radial average).
+                  position (radial average, weighted by the volume of the cells).
                 * `project_r` or `project_radial`: average values for each
                   radial position (axial average)
 
         Returns:
-            dict: A dictionary with information about the line cut, which is convenient
-            for plotting.
+            dict: A dictionary with information about the line cut, including the
+            values as an array under `data_y`, which is convenient for plotting.
         """
         if extract == "auto":
             extract = "cut_axial"
 
         if extract == "cut_z" or extract == "cut_axial":
-            # do a cut along the z axis for r=0
+            # do a cut along the z axis for innermost position along r
             axis = 1
-            data_y: NumericArray | tuple[NumericArray] = data[..., 0, :]
+            data_y: NumericArray = data[..., 0, :]
             label_y = f"Cut along {self.axes[1]}"
 
         elif extract == "project_z" or extract == "project_axial":
             # project on the axial coordinate (average radially)
             axis = 1
-            data_y = (data.mean(axis=-2),)
+            data_y = np.asarray(self.integrate(data, axes=0) / self.face_area)
             label_y = f"Projection onto {self.axes[1]}"
 
         elif extract == "project_r" or extract == "project_radial":
             # project on the radial coordinate (average axially)
             axis = 0
-            data_y = (data.mean(axis=-1),)
+            data_y = data.mean(axis=-1)
             label_y = f"Projection onto {self.axes[0]}"
 
         else:
