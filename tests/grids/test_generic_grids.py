@@ -84,14 +84,6 @@ def test_serialization(grid):
         assert grid is not g
 
 
-def test_cache_hash_bounds():
-    """Test that the hash distinguishes grids with different bounds."""
-    g1 = grids.CartesianGrid([[-1, 0]], 4)
-    g2 = grids.CartesianGrid([[-2, 0]], 4)
-    assert g1 != g2
-    assert g1._cache_hash() != g2._cache_hash()
-
-
 def test_iter_mirror_points():
     """Test iterating mirror points in grids."""
     grid_cart = grids.UnitGrid([2, 2], periodic=[True, False])

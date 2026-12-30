@@ -45,6 +45,9 @@ def objects_equal(a, b) -> bool:
     Returns:
         bool: Whether the two objects are considered equal
     """
+    if a is b:
+        return True  # also covers objects that are not equal to themselves, like NaN
+
     # compare numpy arrays
     if isinstance(a, np.ndarray):
         return np.array_equal(a, b)
@@ -55,7 +58,7 @@ def objects_equal(a, b) -> bool:
     if isinstance(a, dict):
         if not isinstance(b, dict) or len(a) != len(b):
             return False
-        return all(objects_equal(v, b[k]) for k, v in a.items())
+        return all(k in b and objects_equal(v, b[k]) for k, v in a.items())
 
     if isinstance(a, (tuple, list)):
         if a.__class__ != b.__class__ or len(a) != len(b):
@@ -133,11 +136,7 @@ def hash_mutable(obj) -> int:
         return hash(obj.tobytes())
 
     if isinstance(obj, slice):
-        return hash_mutable((obj.start, obj.stop, obj.step))
-
-    if isinstance(obj, numbers.Number) and obj == -1:
-        # hash(-1) == hash(-2) since CPython reserves the hash value -1 for errors
-        return hash(("negative one", -1))
+        return hash((obj.start, obj.stop, obj.step))
 
     try:
         # try using the internal hash function
@@ -409,6 +408,29 @@ class SerializedDict(collections.abc.MutableMapping):
             yield self.unserialize_key(key_s)
 
 
+class _HashedArguments:
+    """Cache key that compares the actual arguments when hash values agree."""
+
+    __slots__ = ("_args", "_hash")
+
+    def __init__(self, args: tuple, hash_value: int):
+        """
+        Args:
+            args (tuple): The arguments identifying the cached result
+            hash_value (int): The hash value associated with the arguments
+        """
+        self._args = args
+        self._hash = hash_value
+
+    def __hash__(self) -> int:
+        return self._hash
+
+    def __eq__(self, other) -> bool:
+        if not isinstance(other, _HashedArguments):
+            return NotImplemented
+        return objects_equal(self._args, other._args)
+
+
 class _class_cache:
     """Class handling the caching of results of methods and properties."""
 
@@ -480,7 +502,9 @@ class _class_cache:
                 should be arguments that do not influence the result of a method, e.g.,
                 because they only affect how intermediate results are displayed.
             hash_function (str):
-                An identifier determining what hash function is used on the arguments
+                An identifier determining what hash function is used on the arguments.
+                If the function returns a hash value (an integer), the arguments are
+                also compared, since different arguments can have the same hash value.
             doc (str):
                 Optional string giving the docstring of the decorated method
             name (str):
@@ -583,7 +607,11 @@ class _class_cache:
                 for extra_arg in self.extra_args:
                     func_args.append(getattr(obj, extra_arg))
 
-            cache_key = hash_key(tuple(func_args))
+            cache_args = tuple(func_args)
+            cache_key = hash_key(cache_args)
+            if isinstance(cache_key, int):
+                # different arguments can have the same hash value, e.g., -1 and -2
+                cache_key = _HashedArguments(cache_args, cache_key)
 
             try:
                 # try loading the results from the cache

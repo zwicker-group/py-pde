@@ -75,6 +75,7 @@ def test_objects_equal():
     assert not eq((1,), [1])
     assert not eq(1, {"a": 1})
     assert not eq({"a": 1}, {"a": 1, "b": 2})
+    assert not eq({"a": 1}, {"b": 1})
 
     # test numpy arrays
     a = np.arange(3)
@@ -151,16 +152,6 @@ def test_hash_mutual():
     assert cache.hash_mutable(items[0]) == cache.hash_mutable(
         _MPIBC(mesh, axis=0, upper=True)
     )
-
-
-@pytest.mark.parametrize("cls", [int, float, complex, np.float64])
-def test_hash_mutable_negative_numbers(cls):
-    """Test that hash_mutable distinguishes -1 and -2."""
-    assert cache.hash_mutable(cls(-1)) != cache.hash_mutable(cls(-2))
-    assert cache.hash_mutable([cls(-1)]) != cache.hash_mutable([cls(-2)])
-    assert cache.hash_mutable(cls(-1)) == cache.hash_mutable(-1)
-    assert cache.hash_mutable(cls(-1)) != cache.hash_mutable("-1")
-    assert cache.hash_mutable(slice(-1)) != cache.hash_mutable(slice(-2))
 
 
 def test_serializer_nonsense():
@@ -505,6 +496,45 @@ def test_method_cache_ignore(serializer, cache_factory, ignore_args):
     assert obj.counter == 2
     assert obj.cached(2, display=False) == 2
     assert obj.counter == 2
+
+
+@pytest.mark.parametrize("hash_function", ["hash_mutable", lambda args: 0])
+def test_method_cache_hash_collision(hash_function):
+    """Test that arguments with equal hash values are distinguished."""
+
+    class CacheTest:
+        """Class for testing caching."""
+
+        def __init__(self):
+            self.counter = 0
+            self.value = 0
+
+        @cache.cached_method(
+            hash_function=hash_function, extra_args=["value"], ignore_args="display"
+        )
+        def cached(self, arg, display=True):
+            self.counter += 1
+            return self.value, arg
+
+    # note that hash(-1) == hash(-2)
+    obj = CacheTest()
+    args = [-1, -2, [-1], [-2], {"a": -1}, {"a": -2}, {-1: 0}, {-2: 0}, np.nan]
+    for _ in range(2):  # results are taken from the cache in the second iteration
+        for arg in args:
+            for display in [True, False]:
+                assert obj.cached(arg, display=display)[1] is arg
+        assert obj.counter == len(args)
+
+    # test arrays, which cannot be compared directly
+    for data in ([-1, 0], [-2, 0], [-1, 0]):
+        np.testing.assert_array_equal(obj.cached(np.array(data))[1], data)
+    assert obj.counter == len(args) + 2
+
+    # test instance attributes
+    for value in [-1, -2, -1]:
+        obj.value = value
+        assert obj.cached(0) == (value, 0)
+    assert obj.counter == len(args) + 4
 
 
 def test_cache_clearing():

@@ -34,7 +34,7 @@ def test_numba_operator_cache_bounds():
 def test_numba_operator_cache_value_cell():
     """Test that cached operators are not reused for another `value_cell`."""
     data = np.array([1.0, 2.0, 4.0])
-    for value_cell in [-1, -2]:
+    for value_cell in [-1, -2, -1]:
         # set the virtual points to the value of the chosen cell
         bc = {"type": "virtual_point", "value": "value", "value_cell": value_cell}
         op = UnitGrid([3]).make_operator("laplace", bc={"x": bc}, backend="numba")
