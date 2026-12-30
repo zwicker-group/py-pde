@@ -109,7 +109,7 @@ class CrankNicolsonSolver(SolverBase):
                     # implement their own specific implementation.
                     break
             else:
-                msg = "Crank-Nicolson step did not converge."
+                msg = "Crank-Nicolson step did not converge. Try a smaller `dt`."
                 raise ConvergenceError(msg)
             nfev += n + 2
             return state_cur  # type: ignore

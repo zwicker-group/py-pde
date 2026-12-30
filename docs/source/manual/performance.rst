@@ -137,9 +137,10 @@ Choose an appropriate solver
 
 Different solvers have different stability properties and computational costs.
 Explicit solvers are simple and can be very efficient for problems with
-moderate stability restrictions. Implicit, semi-implicit, or adaptive solvers
-can be preferable when explicit time stepping would require prohibitively small
-steps.
+moderate stability restrictions. The implicit methods of the ``scipy`` solver can
+be preferable when explicit time stepping would require prohibitively small steps.
+See :ref:`documentation-solvers` for a comparison of the solvers and the time steps
+that they allow.
 
 For long simulations, it can be useful to compare several solver choices on a
 small representative problem before running an expensive calculation. The
