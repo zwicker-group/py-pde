@@ -295,3 +295,14 @@ def test_grid_distance_calculations(grid):
 
     np.testing.assert_allclose(d1, d2)
     np.testing.assert_allclose(d1, d3)
+
+
+@pytest.mark.parametrize("reflect", [True, False])
+@pytest.mark.parametrize("shape", [[4], [4, 4]])
+def test_normalize_point_keeps_input(shape, reflect):
+    """Test that `normalize_point` does not modify the given points."""
+    grid = grids.UnitGrid(shape, periodic=not reflect)
+    points = np.full((2, len(shape)), 5.0)
+    result = grid.normalize_point(points, reflect=reflect)
+    np.testing.assert_allclose(result, 3 if reflect else 1)
+    np.testing.assert_allclose(points, 5)
