@@ -16,7 +16,10 @@ classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
     "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -27,17 +30,42 @@ classifiers = [
 dependencies = ["matplotlib>=3.1", "numba>=0.59", "numpy>=2.0", "scipy>=1.10", "sympy>=1.9", "tqdm>=4.66"]
 
 [project.optional-dependencies]
-io = ["h5py>=2.10", "pandas>=2", "av>=12.0", "py-modelrunner>=0.20.2"]
-interactive = ["napari>=0.4.8", "ipython>=8", "ipywidgets>=8"]
-mpi = ["numba-mpi>=0.22", "mpi4py>=3"]
+io = [
+    "av>=12.0",
+    "h5py>=2.10",
+    "pandas>=2",
+    "py-modelrunner>=0.20.2",
+]
+interactive = [
+    "ipython>=8",
+    "ipywidgets>=8",
+    "napari>=0.4.8",
+]
+mpi = [
+    "mpi4py>=3",
+    "numba-mpi>=0.22",
+]
+all = [
+    "av>=12.0",
+    "h5py>=2.10",
+    "ipython>=8",
+    "ipywidgets>=8",
+    "mpi4py>=3",
+    "napari>=0.4.8",
+    "numba-mpi>=0.22",
+    "pandas>=2",
+    "py-modelrunner>=0.20.2",
+]
 
 [project.urls]
-homepage = "https://github.com/zwicker-group/py-pde"
-documentation = "http://py-pde.readthedocs.io"
-repository = "https://github.com/zwicker-group/py-pde"
+Homepage = "https://github.com/zwicker-group/py-pde"
+Documentation = "https://py-pde.readthedocs.io/"
+Repository = "https://github.com/zwicker-group/py-pde"
+Issues = "https://github.com/zwicker-group/py-pde/issues"
+Changelog = "https://github.com/zwicker-group/py-pde/releases"
 
 [build-system]
-requires = ["setuptools>=61", "setuptools_scm[toml]>=6.2"]
+requires = ["setuptools>=75", "setuptools_scm[toml]>=8"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
@@ -54,6 +82,7 @@ write_to = "pde/_version.py"
 [tool.ruff]
 target-version = "py312"
 exclude = ["scripts/templates"]
+line-length = 88
 
 [tool.ruff.format]
 docstring-code-format = true
@@ -123,26 +152,10 @@ section-order = [
 [tool.ruff.lint.isort.sections]
 self = ["pde", "fixtures"]
 
-[tool.black]
-target_version = ["py312"]
-exclude = "scripts/templates"
-
-[tool.isort]
-profile = "black"
-src_paths = ["pde", "examples", "scripts", "tests"]
-known_self = ["pde", "fixtures"]
-sections = [
-    "FUTURE",
-    "STDLIB",
-    "THIRDPARTY",
-    "FIRSTPARTY",
-    "SELF",
-    "LOCALFOLDER",
-]
-
-[tool.pytest]
+[tool.pytest.ini_options]
 # log_cli = true
 log_cli_level = "ERROR" # only display errors
+testpaths = ["tests"]
 addopts = ["--strict-markers"]
 filterwarnings = [
     'ignore:.*importing the ABCs from.*:DeprecationWarning',
