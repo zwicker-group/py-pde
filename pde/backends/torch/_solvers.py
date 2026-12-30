@@ -826,7 +826,7 @@ class TorchAdaptiveEulerSolver(TorchAdaptiveSolverBase):
             if error_rel <= 1:
                 try:
                     # calculate the rate at the putative new step
-                    rate = self._eval_rhs(step_small, t)
+                    rate = self._eval_rhs(step_small, t + dt_step)
                 except Exception:
                     # calculating the rate failed => retry with smaller dt
                     error_rel = torch.tensor(float("nan"), device=state_cur.device)
