@@ -478,7 +478,6 @@ def _make_adaptive_stepper_euler(
                     state_data, solver.info["post_step_data"] = post_step_hook(
                         step_small, t, solver.info["post_step_data"]
                     )
-                    state_data = step_small
                     solver.info["dt_statistics"].add(dt_step)
 
             if t < t_end:

@@ -163,7 +163,10 @@ def _make_adams_bashforth_stepper(
             rhs_cur = rhs_pde(state_data, t)
             state_prev[:] = state_data  # save the previous state
             state_data += dt * (1.5 * rhs_cur - 0.5 * rhs_prev)
-            state_data, post_step_data = post_step_hook(state_data, t, post_step_data)
+            # copy the result since post_step_hook could return a new array
+            state_data[...], post_step_data = post_step_hook(
+                state_data, t, post_step_data
+            )
 
         return t + dt, post_step_data
 
@@ -263,7 +266,8 @@ def _make_adaptive_stepper_general(
                 steps += 1
                 t += dt_step
                 state_data[...] = new_state
-                state_data, post_step_data = post_step_hook(
+                # copy the result since post_step_hook could return a new array
+                state_data[...], post_step_data = post_step_hook(
                     state_data, t, post_step_data
                 )
 

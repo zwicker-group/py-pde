@@ -67,7 +67,8 @@ class AdamsBashforthSolver(SolverBase):
                 # calculate the right hand side
                 t = t_start + i * dt
                 single_step(state_data, t, state_prev)
-                state_data, self.info["post_step_data"] = post_step_hook(
+                # copy the result since post_step_hook could return a new array
+                state_data[...], self.info["post_step_data"] = post_step_hook(
                     state_data, t, post_step_data=self.info["post_step_data"]
                 )
 
