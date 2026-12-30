@@ -905,7 +905,13 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         op = self.grid.make_operator_no_bc(
             operator_info, backend=backend_impl, **kwargs
         )
-        backend_impl._apply_operator(op, field._data_full, out=out.data)
+        if field is self or out.dtype == field.dtype:
+            backend_impl._apply_operator(op, field._data_full, out=out.data)
+        else:
+            # some backends need the same dtype for the input and the output
+            result = out_cls(self.grid, data="empty", dtype=field.dtype)
+            backend_impl._apply_operator(op, field._data_full, out=result.data)
+            out.data[...] = result.data
 
         return out
 

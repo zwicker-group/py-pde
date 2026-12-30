@@ -764,3 +764,17 @@ def test_operators_integer_fields(dtype):
         expected = field_float.apply_operator(operator, bc={"value": 0.25})
         np.testing.assert_allclose(result.data, expected.data)
     assert field_int.dtype == np.dtype(dtype)
+
+
+@pytest.mark.parametrize("backend", ["numba", "scipy"])
+@pytest.mark.parametrize("dtype", [int, np.float32, float, complex])
+def test_operators_integer_fields_out(backend, dtype):
+    """Test whether operators of integer fields support all types of output fields."""
+    grid = UnitGrid([5])
+    field = ScalarField(grid, [1, 2, 4, 9, 3], dtype=int)
+    out = VectorField(grid, dtype=dtype)
+    result = field.gradient({"derivative": 0}, backend=backend, out=out)
+    assert result is out
+    assert out.dtype == np.dtype(dtype)
+    expected = np.array([[0.5, 1.5, 3.5, -0.5, -3]]).astype(dtype)
+    np.testing.assert_allclose(out.data, expected)
