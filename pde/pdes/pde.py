@@ -279,7 +279,7 @@ class PDE(SDEBase):
         self.bcs: dict[str, Any] = {}
         for key_str, value in bc_ops.items():
             # split on . and :
-            parts = re.split(r"\.|:", key_str)
+            parts = key_str.split(":")
             if len(parts) == 1:
                 if len(self.variables):
                     key = f"{self.variables[0]}:{key_str}"
