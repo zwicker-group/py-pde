@@ -72,7 +72,7 @@ class TorchGaussianNoise(TorchOperatorBase):
         return torch.randn(
             self.data_shape,
             dtype=self.torch_dtype,
-            device=self.generator.device,
+            device=self.generator.device if self.generator is not None else None,
             generator=self.generator,
         )
 

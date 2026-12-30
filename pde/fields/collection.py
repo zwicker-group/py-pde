@@ -368,8 +368,16 @@ class FieldCollection(FieldBase):
         attributes = cls.unserialize_attributes(attributes)
         return cls(fields, **attributes)  # type: ignore
 
-    def _write_hdf_dataset(self, hdf_path):
-        """Write data to a given hdf5 path `hdf_path`"""
+    def _write_hdf_dataset(self, hdf_path, key: str | None = None) -> None:
+        """Write data to an HDF5 group, optionally in a named subgroup.
+
+        Args:
+            hdf_path: The group in which the collection is written.
+            key (str, optional): Name of a subgroup to create.
+        """
+        if key is not None:
+            hdf_path = hdf_path.create_group(key)
+
         # write attributes of the collection
         for key, value in self.attributes_serialized.items():
             hdf_path.attrs[key] = value

@@ -338,6 +338,9 @@ class BoundaryPair(BoundaryAxisBase):
 class BoundaryPeriodic(BoundaryAxisBase):
     """Represent a periodic axis."""
 
+    low: _PeriodicBC
+    high: _PeriodicBC
+
     def __init__(
         self, grid: GridBase, axis: int, rank: int = 0, flip_sign: bool = False
     ):

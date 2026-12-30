@@ -262,7 +262,12 @@ class FieldBase(metaclass=ABCMeta):
             elif len(fp) == 1:
                 # a single field is stored in the data
                 dataset = fp[next(iter(fp))]  # retrieve only dataset
-                obj = cls._from_hdf_dataset(dataset)  # type: ignore
+                if "class" in dataset.attrs and json.loads(dataset.attrs["class"]) == (
+                    "FieldCollection"
+                ):
+                    obj = FieldCollection._from_hdf_dataset(dataset)
+                else:
+                    obj = cls._from_hdf_dataset(dataset)  # type: ignore
 
             else:
                 msg = (
@@ -314,7 +319,9 @@ class FieldBase(metaclass=ABCMeta):
             filename (str):
                 Path where the data is stored
             **kwargs:
-                Additional parameters may be supported for some formats
+                Additional parameters may be supported for some formats. For HDF5,
+                `key` names the dataset, or a subgroup for a field collection. If
+                omitted, collections are written directly to the root group.
         """
         extension = Path(filename).suffix.lower()
 

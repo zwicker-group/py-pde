@@ -138,8 +138,6 @@ class GridBase(metaclass=ABCMeta):
 
     boundary_names: dict[str, tuple[int, bool]] = {}
     """dict: Names of boundaries to select them conveniently"""
-    cell_volume_data: Sequence[FloatOrArray] | None
-    """list: Information about the size of discretization cells"""
     coordinate_constraints: list[int] = []
     """list: axes that not described explicitly"""
     num_axes: int
@@ -535,6 +533,11 @@ class GridBase(metaclass=ABCMeta):
     def cell_coords(self) -> FloatingArray:
         """:class:`~numpy.ndarray`: coordinate values for all axes of each cell."""
         return np.moveaxis(self.coordinate_arrays, 0, -1)  # type: ignore
+
+    @property
+    def cell_volume_data(self) -> Sequence[FloatOrArray] | None:
+        """list: Information about the size of discretization cells"""
+        return None
 
     @cached_property()
     def cell_volumes(self) -> FloatingArray:

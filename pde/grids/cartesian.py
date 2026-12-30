@@ -212,7 +212,7 @@ class CartesianGrid(GridBase):
         return float(self.cuboid.volume)
 
     @property
-    def cell_volume_data(self):
+    def cell_volume_data(self) -> tuple[float, ...]:
         """Size associated with each cell."""
         return tuple(self.discretization)
 

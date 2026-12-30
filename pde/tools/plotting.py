@@ -146,7 +146,7 @@ class nested_plotting_check:
     _is_plotting = False  # class variable keeping track of nesting
 
     def __init__(self) -> None:
-        self.is_nested = None  # determines whether the this context is nested
+        self.is_nested: bool | None = None  # whether this context is nested
 
     def __enter__(self):
         self.is_nested = self.__class__._is_plotting
@@ -377,7 +377,7 @@ def plot_on_axes(wrapped=None, update_method=None):
 
     sig_wrapper = inspect.signature(wrapper)
     parameters += tuple(sig_wrapper.parameters.values())
-    wrapper.__signature__ = sig_wrapped.replace(parameters=parameters)
+    wrapper.__signature__ = sig_wrapped.replace(parameters=parameters)  # type: ignore[attr-defined]
 
     # adjusting additional properties of the function to match the wrapped one
     wrapper.__name__ = wrapped.__name__
@@ -385,14 +385,14 @@ def plot_on_axes(wrapped=None, update_method=None):
     wrapper.__dict__.update(wrapped.__dict__)
 
     if wrapped.__doc__:
-        plot_args_text = wrapper.__doc__.split("\n")
-        plot_args_text = "\n".join(plot_args_text[2:])
+        assert wrapper.__doc__ is not None
+        plot_args_text = "\n".join(wrapper.__doc__.split("\n")[2:])
         replace_in_docstring(
             wrapper, "{PLOT_ARGS}", plot_args_text, docstring=wrapped.__doc__
         )
 
-    wrapper.mpl_class = "axes"
-    wrapper.update_method = update_method
+    wrapper.mpl_class = "axes"  # type: ignore[attr-defined]
+    wrapper.update_method = update_method  # type: ignore[attr-defined]
 
     return wrapper
 
@@ -539,7 +539,7 @@ def plot_on_figure(wrapped=None, update_method=None):
 
     sig_wrapper = inspect.signature(wrapper)
     parameters += tuple(sig_wrapper.parameters.values())
-    wrapper.__signature__ = sig_wrapped.replace(parameters=parameters)
+    wrapper.__signature__ = sig_wrapped.replace(parameters=parameters)  # type: ignore[attr-defined]
 
     # adjusting additional properties of the function to match the wrapped one
     wrapper.__name__ = wrapped.__name__
@@ -547,14 +547,14 @@ def plot_on_figure(wrapped=None, update_method=None):
     wrapper.__dict__.update(wrapped.__dict__)
 
     if wrapped.__doc__:
-        plot_args_text = wrapper.__doc__.split("\n")
-        plot_args_text = "\n".join(plot_args_text[2:])
+        assert wrapper.__doc__ is not None
+        plot_args_text = "\n".join(wrapper.__doc__.split("\n")[2:])
         replace_in_docstring(
             wrapper, "{PLOT_ARGS}", plot_args_text, docstring=wrapped.__doc__
         )
 
-    wrapper.mpl_class = "figure"
-    wrapper.update_method = update_method
+    wrapper.mpl_class = "figure"  # type: ignore[attr-defined]
+    wrapper.update_method = update_method  # type: ignore[attr-defined]
 
     return wrapper
 
@@ -637,8 +637,8 @@ class PlotContextBase(ABC):
         self._entered = False
         self._interactive_before_context: bool | None = None
         self.title = title
-        self.fig = None
-        self._title_obj = None
+        self.fig: mpl.figure.Figure | None = None
+        self._title_obj: mpl.text.Text | None = None
 
     @property
     def initial_plot(self) -> bool:
@@ -665,7 +665,7 @@ class PlotContextBase(ABC):
                         plt.close(self.fig)
                     self.fig = None
                     self._title_obj = None
-                if self.mode == "update":
+                elif self.mode == "update":
                     # set saved figure as current figure
                     plt.figure(self.fig.number)
 
@@ -827,6 +827,9 @@ class JupyterPlotContext(PlotContextBase):
 
         self.fig.savefig(buffer, format="png", dpi=self.dpi or self.fig.dpi)
 
+        if self._image_widget is None:
+            msg = "Image widget was not initialized"
+            raise RuntimeError(msg)
         self._image_widget.value = buffer.getvalue()
 
     def close(self) -> None:

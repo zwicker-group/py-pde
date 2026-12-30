@@ -607,3 +607,10 @@ def test_finite_dict():
     d2 = cache.DictFiniteCapacity(capacity=2)
     d2["a"] = 1
     assert d1 != d2
+
+    d = cache.DictFiniteCapacity(capacity=2)
+    d.update()
+    d.update({"a": 1}, b=2)
+    assert list(d.items()) == [("a", 1), ("b", 2)]
+    d.update(c=3)
+    assert list(d.items()) == [("b", 2), ("c", 3)]

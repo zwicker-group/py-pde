@@ -19,6 +19,27 @@ RESOURCES_PATH = (
 
 
 @pytest.mark.skipif(not module_available("av"), reason="requires `av`")
+@pytest.mark.parametrize("clear_data_shape", [False, True])
+def test_movie_storage_clear(clear_data_shape, tmp_path):
+    """Test whether clearing also resets the shape and dtype when requested."""
+    path = tmp_path / "test_clear.avi"
+    field = pde.ScalarField(pde.UnitGrid([4]), 0.5)
+    storage = MovieStorage(path)
+    storage.start_writing(field)
+    storage.append(field, 0)
+    storage.end_writing()
+
+    storage.clear(clear_data_shape=clear_data_shape)
+    assert not path.exists()
+    if clear_data_shape:
+        assert storage._data_shape is None
+        assert storage._dtype is None
+    else:
+        assert storage.data_shape == field.data.shape
+        assert storage.dtype == field.dtype
+
+
+@pytest.mark.skipif(not module_available("av"), reason="requires `av`")
 @pytest.mark.parametrize("grid_shape", [(16,), (16, 16), (5, 9)])
 def test_movie_storage_scalar(grid_shape, tmp_path, rng):
     """Test storing scalar field as movie."""

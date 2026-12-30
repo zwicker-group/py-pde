@@ -321,6 +321,8 @@ def test_complex_fields(field_class, rng):
 @pytest.mark.skipif(not module_available("h5py"), reason="requires `h5py` module")
 def test_hdf_input_output(tmp_path, rng):
     """Test writing and reading files."""
+    import h5py
+
     grid = UnitGrid([4, 4])
     s = ScalarField.random_uniform(grid, label="scalar", rng=rng)
     v = VectorField.random_uniform(grid, label="vector", rng=rng)
@@ -335,6 +337,16 @@ def test_hdf_input_output(tmp_path, rng):
         assert f.label == f2.label
         assert isinstance(str(f), str)
         assert isinstance(repr(f), str)
+
+    with h5py.File(path, "r") as fp:
+        assert "class" in fp.attrs
+        assert "field_0" in fp
+
+    col.to_file(path, key="snapshot")
+    with h5py.File(path, "r") as fp:
+        assert "class" not in fp.attrs
+        assert "field_0" in fp["snapshot"]
+    assert FieldBase.from_file(path) == col
 
 
 def test_writing_images(tmp_path, rng):

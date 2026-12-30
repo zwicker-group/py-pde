@@ -895,9 +895,6 @@ class WalltimeTracker(TrackerBase):
         self.start_time = time.monotonic()
         self.data: list[tuple[float, float]] = []
 
-    def initialize(self, field, info):
-        return super().initialize(field, info)
-
     def update(self, field, t) -> None:
         """Update tracker with new data.
 
