@@ -410,7 +410,7 @@ def test_expression_heaviside(backend, expression, value):
     np.testing.assert_allclose(arr_res, np.array([0, value, 1]))
 
 
-@pytest.mark.parametrize("backend", ["numpy", "numba"])
+@pytest.mark.parametrize("backend", ["numpy", "numba", "jax-cpu"], indirect=True)
 @pytest.mark.parametrize(
     ("expression", "func"),
     [
@@ -424,12 +424,9 @@ def test_expression_heaviside(backend, expression, value):
 def test_expression_max_min_sign(backend, expression, func):
     """Test `Max`, `Min`, and `sign` for scalar and array arguments."""
     expr = ScalarExpression(expression)
-    if backend == "numba":
-        f = expr.get_function(backend="numba")
-    else:
-        f = expr
+    f = expr.get_function(backend=backend)
     for x in [-1.5, np.linspace(-1, 3, 5)]:
-        np.testing.assert_allclose(f(x), func(x))
+        np.testing.assert_allclose(backend._apply_function(f, x), func(x))
 
 
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
