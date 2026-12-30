@@ -13,7 +13,10 @@ classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
     "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -24,17 +27,42 @@ classifiers = [
 dependencies = $INSTALL_REQUIRES
 
 [project.optional-dependencies]
-io = ["$h5py", "$pandas", "$av", "$py_modelrunner"]
-interactive = ["$napari", "$ipython", "$ipywidgets"]
-mpi = ["$numba_mpi", "$mpi4py"]
+io = [
+    "$av",
+    "$h5py",
+    "$pandas",
+    "$py_modelrunner",
+]
+interactive = [
+    "$ipython",
+    "$ipywidgets",
+    "$napari",
+]
+mpi = [
+    "$mpi4py",
+    "$numba_mpi",
+]
+all = [
+    "$av",
+    "$h5py",
+    "$ipython",
+    "$ipywidgets",
+    "$mpi4py",
+    "$napari",
+    "$numba_mpi",
+    "$pandas",
+    "$py_modelrunner",
+]
 
 [project.urls]
-homepage = "https://github.com/zwicker-group/py-pde"
-documentation = "http://py-pde.readthedocs.io"
-repository = "https://github.com/zwicker-group/py-pde"
+Homepage = "https://github.com/zwicker-group/py-pde"
+Documentation = "https://py-pde.readthedocs.io/"
+Repository = "https://github.com/zwicker-group/py-pde"
+Issues = "https://github.com/zwicker-group/py-pde/issues"
+Changelog = "https://github.com/zwicker-group/py-pde/releases"
 
 [build-system]
-requires = ["setuptools>=61", "setuptools_scm[toml]>=6.2"]
+requires = ["setuptools>=75", "setuptools_scm[toml]>=8"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
@@ -51,6 +79,7 @@ write_to = "pde/_version.py"
 [tool.ruff]
 target-version = "py$MIN_PYTHON_VERSION_NODOT"
 exclude = ["scripts/templates"]
+line-length = 88
 
 [tool.ruff.format]
 docstring-code-format = true
@@ -120,26 +149,10 @@ section-order = [
 [tool.ruff.lint.isort.sections]
 self = ["pde", "fixtures"]
 
-[tool.black]
-target_version = ["py$MIN_PYTHON_VERSION_NODOT"]
-exclude = "scripts/templates"
-
-[tool.isort]
-profile = "black"
-src_paths = ["pde", "examples", "scripts", "tests"]
-known_self = ["pde", "fixtures"]
-sections = [
-    "FUTURE",
-    "STDLIB",
-    "THIRDPARTY",
-    "FIRSTPARTY",
-    "SELF",
-    "LOCALFOLDER",
-]
-
-[tool.pytest]
+[tool.pytest.ini_options]
 # log_cli = true
 log_cli_level = "ERROR" # only display errors
+testpaths = ["tests"]
 addopts = ["--strict-markers"]
 filterwarnings = [
     'ignore:.*importing the ABCs from.*:DeprecationWarning',
