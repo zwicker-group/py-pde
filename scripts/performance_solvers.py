@@ -24,6 +24,7 @@ from pde.solvers import (
     AdamsBashforthSolver,
     CrankNicolsonSolver,
     EulerSolver,
+    RungeKuttaLegendreSolver,
     RungeKuttaSolver,
     ScipySolver,
     SolverBase,
@@ -538,6 +539,14 @@ def main(
                 RungeKuttaSolver(eq, adaptive=True, backend=backend),
             ),
             # "Implicit": (1e-2, ImplicitSolver(eq, backend=backend)),
+            "Runge-Kutta-Legendre, fixed": (
+                1e-2,
+                RungeKuttaLegendreSolver(eq, adaptive=False, backend=backend),
+            ),
+            "Runge-Kutta-Legendre, adaptive": (
+                1e-2,
+                RungeKuttaLegendreSolver(eq, adaptive=True, backend=backend),
+            ),
             "Adams-Bashforth": (1e-2, AdamsBashforthSolver(eq, backend=backend)),
             "Crank-Nicolson": (1e-2, CrankNicolsonSolver(eq, backend=backend)),
             "Scipy": (None, ScipySolver(eq, backend=backend)),
@@ -570,7 +579,7 @@ def main(
                 dt_str = f"{solver.info['dt']:.3g}"
 
             print(
-                f"{name:>23s}: runtime={runtime_str:8} error={error_str:11} dt={dt_str}"
+                f"{name:>32s}: runtime={runtime_str:8} error={error_str:11} dt={dt_str}"
             )
 
 

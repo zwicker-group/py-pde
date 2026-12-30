@@ -19,6 +19,7 @@ from ...solvers import (
     CrankNicolsonSolver,
     EulerSolver,
     ImplicitSolver,
+    RungeKuttaLegendreSolver,
     RungeKuttaSolver,
     ScipySolver,
 )
@@ -426,6 +427,10 @@ def make_inner_stepper(solver: SolverBase, state: TField) -> MLXInnerStepperType
         solver._logger.warning(
             "Solver %s not explicitly tested for backend %s", solver, solver.backend
         )
+
+    if isinstance(solver, RungeKuttaLegendreSolver):
+        msg = "RungeKuttaLegendreSolver is not available for the MLX backend"
+        raise NotImplementedError(msg)
 
     if isinstance(solver, AdaptiveSolverBase) and solver.adaptive:
         if isinstance(solver, EulerSolver):

@@ -23,6 +23,7 @@ from pde.solvers import (
     EulerSolver,
     ImplicitSolver,
     MilsteinSolver,
+    RungeKuttaLegendreSolver,
     RungeKuttaSolver,
     ScipySolver,
     registered_solvers,
@@ -34,13 +35,17 @@ SOLVER_CLASSES = [
     EulerSolver,
     ImplicitSolver,
     MilsteinSolver,
+    RungeKuttaLegendreSolver,
     RungeKuttaSolver,
     ScipySolver,
 ]
 
-ADAPTIVE_SOLVER_CLASSES = [EulerSolver, RungeKuttaSolver]
+ADAPTIVE_SOLVER_CLASSES = [EulerSolver, RungeKuttaLegendreSolver, RungeKuttaSolver]
 
-NOT_SUPPORTED = {"mlx": {ImplicitSolver}}
+NOT_SUPPORTED = {
+    "mlx": {ImplicitSolver, RungeKuttaLegendreSolver},
+    "torch": {RungeKuttaLegendreSolver},
+}
 
 ALL_BACKENDS = [
     "numpy",
@@ -143,7 +148,7 @@ def test_deterministic_solver_backend_support(solver, backend, caplog):
         np.testing.assert_allclose(result.data, expect.data, atol=1e-2, rtol=1e-2)
 
 
-@pytest.mark.parametrize("solver", [EulerSolver, RungeKuttaSolver])
+@pytest.mark.parametrize("solver", ADAPTIVE_SOLVER_CLASSES)
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
 def test_adaptive_solver_backend_support(solver, backend, caplog):
     """Test all backends for all deterministic solvers with adaptive dt."""
@@ -216,8 +221,8 @@ def test_stochastic_solver_backend_support(solver, backend, caplog, rng):
 @pytest.mark.parametrize("dtype", [np.float32, np.complex64, np.complex128])
 def test_solver_dtypes(backend, solver_class, dtype, rng):
     """Test solvers for simple PDE with different dtypes."""
-    if solver_class in NOT_SUPPORTED.get(backend.name, set()):
-        pytest.skip("{backend} does not support {solver_class}")
+    if solver_class in NOT_SUPPORTED.get(backend.implementation, set()):
+        pytest.skip(f"{backend} does not support {solver_class}")
 
     eq = PDE({"c": "laplace(c)"})
     grid = UnitGrid([16, 16])
@@ -233,6 +238,9 @@ def test_solver_dtypes(backend, solver_class, dtype, rng):
 @pytest.mark.parametrize("dtype", [np.float32, np.complex64, np.complex128])
 def test_adaptive_solver_dtypes(backend, solver_class, dtype, rng):
     """Test solvers for simple PDE with different dtypes."""
+    if solver_class in NOT_SUPPORTED.get(backend.implementation, set()):
+        pytest.skip(f"{backend} does not support {solver_class}")
+
     eq = PDE({"c": "laplace(c)"})
     grid = UnitGrid([16, 16])
     state = ScalarField.random_normal(grid, rng=rng, dtype=dtype)

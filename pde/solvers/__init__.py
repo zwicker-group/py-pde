@@ -16,6 +16,7 @@ an executable stepping function that advances the current state.
    ~implicit.ImplicitSolver
    ~milstein.MilsteinSolver
    ~runge_kutta.RungeKuttaSolver
+   ~runge_kutta_legendre.RungeKuttaLegendreSolver
    ~scipy.ScipySolver
    ~base.registered_solvers
 
@@ -31,6 +32,7 @@ Inheritance structure of the classes:
         implicit.ImplicitSolver
         milstein.MilsteinSolver
         runge_kutta.RungeKuttaSolver
+        runge_kutta_legendre.RungeKuttaLegendreSolver
         scipy.ScipySolver
    :parts: 1
 
@@ -45,6 +47,7 @@ from .euler import EulerSolver  # noqa: F401
 from .implicit import ImplicitSolver  # noqa: F401
 from .milstein import MilsteinSolver  # noqa: F401
 from .runge_kutta import RungeKuttaSolver  # noqa: F401
+from .runge_kutta_legendre import RungeKuttaLegendreSolver  # noqa: F401
 from .scipy import ScipySolver  # noqa: F401
 
 try:
