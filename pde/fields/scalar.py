@@ -164,7 +164,7 @@ class ScalarField(DataFieldBase):
             # only support unary functions in simple calls
 
             # check the input
-            arrs = []
+            arrs: list[numbers.Number | np.ndarray] = []
             for arg in inputs:
                 if isinstance(arg, numbers.Number):
                     arrs.append(arg)

@@ -192,10 +192,16 @@ class MovieStorage(StorageBase):
     def __exit__(self, exc_type, exc_value, exc_traceback):
         self.close()
 
-    def clear(self):
-        """Truncate the storage by removing all stored data."""
+    def clear(self, clear_data_shape: bool = False) -> None:
+        """Truncate the storage by removing all stored data.
+
+        Args:
+            clear_data_shape (bool):
+                Flag determining whether the data shape is also deleted.
+        """
         if self.filename.exists():
             self.filename.unlink()
+        super().clear(clear_data_shape=clear_data_shape)
 
     def _get_metadata(self) -> str:
         """Obtain metadata stored in the video."""

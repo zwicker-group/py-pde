@@ -13,6 +13,18 @@ if platform.system() == "Windows":
 
 import torch
 
+from pde.backends.torch.utils import TorchGaussianNoise
+
+
+@pytest.mark.parametrize("use_generator", [False, True])
+def test_torch_gaussian_noise_generator(use_generator):
+    """Test noise generation with and without an explicit generator."""
+    generator = torch.Generator(device="cpu") if use_generator else None
+    noise = TorchGaussianNoise((2, 3), dtype=np.float64, generator=generator)()
+    assert noise.shape == (2, 3)
+    assert noise.dtype == torch.float64
+    assert noise.device.type == "cpu"
+
 
 @pytest.mark.parametrize(
     "backend", ["torch-cpu", "torch-mps", "torch-cuda"], indirect=True

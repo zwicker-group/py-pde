@@ -22,6 +22,8 @@ from ..tools.output import display_progress
 from .plotting import ScalarFieldPlot, ScaleData
 
 if TYPE_CHECKING:
+    from matplotlib.animation import FFMpegWriter
+
     from ..storage.base import StorageBase
 
 
@@ -87,7 +89,7 @@ class Movie:
             msg = f"Folder `{folder}` does not exist"
             raise OSError(msg)
 
-        self._writer = None
+        self._writer: FFMpegWriter | None = None
 
     @classmethod
     def is_available(cls) -> bool:
@@ -129,7 +131,8 @@ class Movie:
             # initialize a new writer
             from matplotlib.animation import FFMpegWriter
 
-            self._writer = FFMpegWriter(self.framerate, **self.kwargs)
+            # Matplotlib accepts fractional frame rates despite its type annotation.
+            self._writer = FFMpegWriter(self.framerate, **self.kwargs)  # type: ignore[arg-type]
             self._writer.setup(fig, self.filename, dpi=self.dpi)
 
         else:

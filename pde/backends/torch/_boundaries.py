@@ -27,6 +27,7 @@ from .utils import TorchOperatorBase
 
 if TYPE_CHECKING:
     from ...grids.boundaries.axes import BoundariesList, BoundariesSetter
+    from ...tools.typing import NumericArray
 
 _logger = logging.getLogger(__name__)
 """:class:`logging.Logger`: Logger instance."""
@@ -54,6 +55,8 @@ class TorchConstBC1stOrderBoundary(TorchOperatorBase):
         i_lower = 1  # data near lower boundary
         i_upper = grid.shape[self.bc.axis]  # data near upper boundary
 
+        const: int | NumericArray
+        factor: int | NumericArray
         if isinstance(self.bc, _PeriodicBC):
             self.i_read = i_lower if self.bc.upper else i_upper
             const = 0
@@ -95,12 +98,12 @@ class TorchConstBC1stOrderBoundary(TorchOperatorBase):
 
         # broadcast values to correct shape
         for name, arr in (("const", const), ("factor", factor)):
-            arr = np.asarray(arr)
+            arr_np = np.asarray(arr)
             if self.bc.homogeneous:
                 # add spatial axes in the boundary to enable broadcasting
-                arr = arr[(...,) + (np.newaxis,) * (grid.num_axes - 1)]
+                arr_np = arr_np[(...,) + (np.newaxis,) * (grid.num_axes - 1)]
             # make the data available in the kernel
-            self.register_array(name, arr)
+            self.register_array(name, arr_np)
 
     def forward(self, data_full: Tensor, args: NamedTuple | None = None) -> Tensor:
         """Set the virtual points at the boundary."""
@@ -168,8 +171,9 @@ class TorchConstBC1stOrderBoundary(TorchOperatorBase):
 class TorchConstBC2ndOrderBoundary(TorchOperatorBase):
     """Class implementing simple second order boundary conditions in torch."""
 
-    const: Tensor
-    factor: Tensor
+    value: Tensor
+    f1: float | Tensor
+    f2: float | Tensor
 
     def __init__(self, bc: ConstBC2ndOrderBase, *, dtype: np.dtype):
         super().__init__(dtype=dtype)
