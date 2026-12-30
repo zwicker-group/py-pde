@@ -801,6 +801,11 @@ class SteadyStateTracker(TrackerBase):
         """
         result = super().initialize(field, info)
 
+        # forget the state of previous simulations if the tracker is reused
+        self._last_data = None
+        self._last_time = None
+        self._best_rate_max = None
+
         if self.progress:
             # initialize the progress bar
             pb_cls = get_progress_bar_class()
