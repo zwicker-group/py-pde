@@ -292,8 +292,10 @@ class TorchImplicitEulerStepper(TorchStepper):
         self.use_noise_variance = solver.pde.is_sde and solver.pde.use_noise_variance
         if self.use_noise_variance:
             stochastic_pde = cast("SDEBase", solver.pde)
-            self.noise_var = stochastic_pde.make_noise_variance(
-                state, backend=backend, ret_diff=False
+            self.noise_drift_factor = stochastic_pde._noise_drift_factor
+            self.has_noise_drift_term = self.noise_drift_factor != 0
+            self.noise_var = stochastic_pde.make_noise_variance(  # type: ignore
+                state, backend=backend, ret_diff=self.has_noise_drift_term
             )
             self.gaussian_noise = backend.make_gaussian_noise(
                 state, rng=stochastic_pde.rng
@@ -308,9 +310,18 @@ class TorchImplicitEulerStepper(TorchStepper):
         rate_t = self.rhs(state_data, t)
         reference = state_data
         if self.use_noise_variance:
-            scale = torch.sqrt(dt * self.noise_var(state_data, t) * self.inv_cell)  # type: ignore
-            update = (scale * self.gaussian_noise()).to(state_data.dtype)
-            reference = state_data + update
+            if self.has_noise_drift_term:
+                noise_var, noise_var_diff = self.noise_var(state_data, t)
+            else:
+                noise_var = self.noise_var(state_data, t)
+            update = torch.sqrt(dt * noise_var * self.inv_cell) * self.gaussian_noise()
+
+            # add a drift term if the interpretation is not Itô
+            if self.has_noise_drift_term:
+                update += (
+                    0.5 * dt * self.noise_drift_factor * noise_var_diff * self.inv_cell
+                )
+            reference = state_data + update.to(state_data.dtype)
         estimate = (reference + dt * rate_t).contiguous()
         size = state_data.numel()
         n0 = torch.zeros((), dtype=torch.int64, device=state_data.device)

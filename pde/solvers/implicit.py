@@ -130,9 +130,11 @@ class ImplicitSolver(SolverBase):
 
         # get the function that calculates the noise
         rhs = self.backend.make_pde_rhs(self.pde, state)
+        noise_drift_factor = self.pde._noise_drift_factor
+        has_noise_drift_term = noise_drift_factor != 0
         if use_noise_variance := self.pde.use_noise_variance:
             noise_var = self.pde.make_noise_variance(  # type: ignore
-                state, backend=self.backend, ret_diff=False
+                state, backend=self.backend, ret_diff=has_noise_drift_term
             )
             gaussian_noise = self.backend.make_gaussian_noise(state, rng=self.pde.rng)
         else:
@@ -161,8 +163,21 @@ class ImplicitSolver(SolverBase):
             # add the noise to the reference state at the current time point and
             # adept the state at the next time point iterat ively below
             if use_noise_variance:
-                noise_var_field = noise_var(state_data, t)
-                state_t += nx.sqrt(dt * noise_var_field * inv_cell) * gaussian_noise()
+                # The variance or its derivative can be a view of state_data.
+                # Compute both coefficients before the first in-place update.
+                if has_noise_drift_term:
+                    noise_var_field, noise_var_diff_field = noise_var(state_data, t)
+                    noise_drift = (
+                        0.5 * dt * noise_drift_factor * noise_var_diff_field * inv_cell
+                    )
+                else:
+                    noise_var_field = noise_var(state_data, t)
+                noise_scale = nx.sqrt(dt * noise_var_field * inv_cell)
+                state_t += noise_scale * gaussian_noise()
+
+                # add a drift term if the interpretation is not Itô
+                if has_noise_drift_term:
+                    state_t += noise_drift
             state_data = state_t + dt * evolution_rate  # estimated new state
 
             # fixed point iteration for improving state after dt

@@ -165,15 +165,25 @@ def _make_implicit_single_step(
     if solver.pde.is_sde and solver.pde.use_noise_variance:
         assert isinstance(solver.pde, SDEBase)
         stochastic_pde = solver.pde
-        noise_var = stochastic_pde.make_noise_variance(
-            state, backend=backend, ret_diff=False
+        noise_drift_factor = stochastic_pde._noise_drift_factor
+        has_noise_drift_term = noise_drift_factor != 0
+        noise_var = stochastic_pde.make_noise_variance(  # type: ignore
+            state, backend=backend, ret_diff=has_noise_drift_term
         )
         gaussian_noise = backend.make_gaussian_noise(state, rng=stochastic_pde.rng)
         inv_cell = 1 / state.grid.cell_volumes
 
         def reference_state(state_t: Array, t: float) -> Array:
-            scale = jnp.sqrt(dt * noise_var(state_t, t) * inv_cell)
-            return state_t + (scale * gaussian_noise()).astype(state_t.dtype)  # type: ignore
+            if has_noise_drift_term:
+                variance, variance_diff = noise_var(state_t, t)
+            else:
+                variance = noise_var(state_t, t)
+            update = jnp.sqrt(dt * variance * inv_cell) * gaussian_noise()
+
+            # add a drift term if the interpretation is not Itô
+            if has_noise_drift_term:
+                update += 0.5 * dt * noise_drift_factor * variance_diff * inv_cell
+            return state_t + update.astype(state_t.dtype)  # type: ignore
 
     else:
 
