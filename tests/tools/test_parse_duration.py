@@ -15,3 +15,7 @@ def test_parse_duration():
     assert p("1") == 1
     assert p("1:2") == 62
     assert p("1:2:3") == 3723
+    assert p("-P1D") == -86400
+    assert p("-P1DT2H") == -93600
+    assert p("P1DT2H") == 93600
+    assert p("1 day -02:00:00") == 79200
