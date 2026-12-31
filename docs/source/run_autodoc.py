@@ -68,7 +68,7 @@ def skip_external_inherited_members(app, what, name, obj, skip, options) -> bool
     #
     # Objects with no identifiable module are treated as external. This
     # excludes e.g. built-in/object/C-extension members unless they identify
-    # themselves as flory members.
+    # themselves as members.
     if not is_from_this_package(obj):
         return True
 

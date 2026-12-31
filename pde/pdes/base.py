@@ -22,12 +22,12 @@ import numpy as np
 from ..backends import BackendBase, backend_registry, get_backend
 from ..fields import FieldCollection
 from ..fields.datafield_base import DataFieldBase
+from ..solvers.base import AdaptiveSolverBase, SolverBase
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from ..fields.base import FieldBase
-    from ..solvers.base import SolverBase
     from ..solvers.controller import TRangeType
     from ..tools.typing import (
         ArrayLike,
@@ -57,35 +57,18 @@ NOISE_INTERPRETATIONS: dict[str, float] = {
 class PDEBase(metaclass=ABCMeta):
     """Base class for defining deterministic partial differential equations (PDEs)
 
-    Custom PDEs can be implemented by subclassing :class:`PDEBase` to specify the
-    evolution rate. In the simplest case, only the :meth:`PDEBase.evolution_rate` needs
-    to be implemented to support the `numpy` backend. Other backends require overwriting
-    the :meth:`PDEBase.make_evolution_rate`.
+    Custom PDEs can be implemented by subclassing :class:`~pde.pdes.base.PDEBase` to
+    specify the evolution rate. In the simplest case, only the
+    :meth:`~pde.pdes.base.PDEBase.evolution_rate` needs to be implemented to support the
+    `numpy` backend. Other backends require overwriting the
+    :meth:`~pde.pdes.base.PDEBase.make_evolution_rate`.
     """
+
+    default_solver: str = "euler"
+    """str: Name of the default solver to use with this PDE."""
 
     diagnostics: dict[str, Any]
     """dict: Diagnostic information (available after the PDE has been solved)"""
-
-    check_implementation: bool = True
-    """bool: Flag determining whether numba-compiled functions should be checked against
-    their numpy counter-parts. This can help with implementing a correct compiled
-    version for a PDE class.
-
-    Warning: This flag is deprecated since 2025-12-13 and this check will not be
-    performed automatically anymore.
-    """
-
-    cache_rhs: bool = False
-    """bool: Flag indicating whether the right hand side of the equation should be
-    cached. If True, the same implementation is used in subsequent calls to `solve`.
-    Note that the cache is only invalidated when the grid of the underlying state
-    changes. Consequently, the simulation might lead to wrong results if the parameters
-    of the PDE are changed after the first call. This option is thus disabled by default
-    and should be used with care.
-
-    Warning: This flag is deprecated since 2025-12-13 and caching is not implemented
-    anymore.
-    """
 
     explicit_time_dependence: bool | None = None
     """bool: Flag indicating whether the right hand side of the PDE has an explicit
@@ -275,8 +258,7 @@ class PDEBase(metaclass=ABCMeta):
         msg = (
             "The tested compiled implementation of the right hand side is not "
             "compatible with the numpy implementation. Additional information is "
-            "available in `diagnostics['check']`. This check can be disabled by "
-            "setting the class attribute `check_implementation` to `False`."
+            "available in `diagnostics['check']`."
         )
         try:
             np.testing.assert_allclose(
@@ -296,61 +278,6 @@ class PDEBase(metaclass=ABCMeta):
             }
             # re-raise the exception
             raise
-
-    def _make_pde_rhs_numba_cached(
-        self, state: TField
-    ) -> Callable[[NumericArray, float], NumericArray]:
-        """Create a compiled function for evaluating the right hand side.
-
-        This method implements caching and checking of the actual method, which is
-        defined by overwriting the method `make_pde_rhs_numba`.
-
-        Args:
-            state (:class:`~pde.fields.base.FieldBase`):
-                An example for the state from which the grid and other information can
-                be extracted.
-
-        Returns:
-            callable: Function determining the right hand side of the PDE
-        """
-        # deprecated on 2025-12-13
-        # If this deprecation is removed, we can also get rid of the properties
-        # `cache_rhs` and `check_implementation`
-        warnings.warn(
-            "Method `_make_pde_rhs_numba_cached` is deprecated. Use the uncached "
-            "method `make_evolution_rate` instead",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-
-        check_implementation = self.check_implementation
-
-        if self.cache_rhs:
-            # support caching of the right hand side
-            grid_state = state.grid.state_serialized
-            if self._cache.get("pde_rhs_numba_state") == grid_state:
-                # cache was successful
-                self._logger.info("Use compiled rhs from cache")
-                check_implementation = False  # skip checking to save time
-            else:
-                # cache was not hit
-                self._logger.info("Write compiled rhs to cache")
-                self._cache["pde_rhs_numba_state"] = grid_state
-                self._cache["pde_rhs_numba"] = self._make_pde_rhs_numba(state)
-            rhs = self._cache["pde_rhs_numba"]
-
-        else:
-            # caching was skipped
-            rhs = self._make_pde_rhs_numba(state)
-
-        if rhs is None:
-            msg = "`make_pde_rhs_numba` returned None"
-            raise RuntimeError(msg)
-
-        if check_implementation:
-            self.check_rhs_consistency(rhs_implementation=rhs, state=state)
-
-        return rhs  # type: ignore
 
     def determine_backend(
         self,
@@ -451,6 +378,7 @@ class PDEBase(metaclass=ABCMeta):
         """
         raise NotImplementedError
 
+    @overload
     def solve(
         self,
         state: TField,
@@ -460,6 +388,33 @@ class PDEBase(metaclass=ABCMeta):
         *,
         backend: str | BackendBase = "auto",
         solver: str | SolverBase = "euler",
+        ret_info: Literal[False] = False,
+        **kwargs: Any,
+    ) -> TField | None: ...
+
+    @overload
+    def solve(
+        self,
+        state: TField,
+        t_range: TRangeType,
+        dt: float | None = None,
+        tracker: TrackerCollectionDataType = "auto",
+        *,
+        backend: str | BackendBase = "auto",
+        solver: str | SolverBase = "euler",
+        ret_info: Literal[True],
+        **kwargs: Any,
+    ) -> tuple[TField | None, dict[str, Any]]: ...
+
+    def solve(
+        self,
+        state: TField,
+        t_range: TRangeType,
+        dt: float | None = None,
+        tracker: TrackerCollectionDataType = "auto",
+        *,
+        backend: str | BackendBase = "auto",
+        solver: str | SolverBase = "default",
         ret_info: bool = False,
         **kwargs,
     ) -> TField | tuple[TField | None, dict[str, Any]] | None:
@@ -507,7 +462,8 @@ class PDEBase(metaclass=ABCMeta):
                 descriptive name like 'explicit' or 'scipy'. The valid names are given
                 by :meth:`pde.solvers.base.registered_solvers`. Details of the solver
                 classes and additional features (like adaptive stepping) are explained
-                in :mod:`~pde.solvers`.
+                in :mod:`~pde.solvers`. The default solver is specified by the
+                :attr:`default_solver` attribute of the PDE.
             ret_info (bool):
                 Flag determining whether diagnostic information about the solver and
                 stepping process should be returned. Note that the same information is
@@ -529,26 +485,27 @@ class PDEBase(metaclass=ABCMeta):
         from ..solvers import Controller
         from ..solvers.base import SolverBase
 
-        # create solver instance
         if callable(solver):
+            # solver is already an instance
             solver_obj = solver(pde=self, backend=backend, **kwargs)
             if not isinstance(solver_obj, SolverBase):
                 self._logger.warning("Solver is not an instance of `SolverBase`.")
 
         elif isinstance(solver, str):
-            if solver in {
-                "euler",
-                "explicit",
-                "explicit_mpi",
-                "runge-kutta",
-                "runge-kutta-legendre",
-            }:
-                # Use an adaptive solver in the default case of an explicit solver
-                # when no time step is specified and use a fixed time step otherwise
-                kwargs.setdefault("adaptive", dt is None)
+            # create solver instance from string
+            if solver == "default":
+                solver = self.default_solver
+
             solver_obj = SolverBase.from_name(
                 solver, pde=self, backend=backend, **kwargs
             )
+            if (
+                isinstance(solver_obj, AdaptiveSolverBase)
+                and "adaptive" not in kwargs
+                and dt is None
+            ):
+                # Enable adaptive stepping when supported and no time step is specified
+                solver_obj.adaptive = True
 
         elif isinstance(solver, SolverBase):
             msg = "`solver` must be a class not an instance"
@@ -581,25 +538,25 @@ class PDEBase(metaclass=ABCMeta):
 class SDEBase(PDEBase):
     """Base class for defining stochastic partial differential equations (SDEs)
 
-    Custom PDEs can be implemented by subclassing :class:`SDEBase` to specify the
-    evolution rate and an associated noise variance by overwriting
-    :meth:`make_noise_variance` (together with :meth:`PDEBase.make_evolution_rate`)
-    to support all backends. This simple interface supports colored noise (where the
-    noise variance depends on space and/or composition). In the case of colored noise,
-    the noise interpretation can be chosen with, the argument ``noise_interpretation``,
-    which defaults to `ito`.
+    Custom PDEs are implemented by subclassing :class:`SDEBase` to specify the evolution
+    rate and an associated noise variance by overwriting :meth:`make_noise_variance`
+    (together with :meth:`~pde.pdes.base.PDEBase.make_evolution_rate`) to support all
+    backends. This simple interface supports colored noise (where the noise variance
+    depends on space and/or composition). In the case of colored noise, the noise
+    interpretation can be chosen with, the argument ``noise_interpretation``, which
+    defaults to `ito`.
 
     More complex noise, which cannot be expressed by a simple variance (e.g., because it
     involves differential operators) can be implemented using a different machinery: To
-    enable this, the class attribute :attr:`PDEBase.use_noise_realization` needs to be
-    set to `True`. In this case, solvers call the method ``make_noise_realization``,
-    which takes the state and the backend as arguments and is supposed to return a field
-    (of the same data type as the state), which is a realization of the stochastic noise
-    field that is added on the right hand side of the equation. For example, in a simple
-    Euler-Maruyama solver this term will be multiplied by square root of the time step
-    and then added to the current state. Because this extended method only returns the
-    noise field, it cannot be used in advanced stochastic solvers, such as the Milstein
-    solver.
+    enable this, the attribute :attr:`~pde.pdes.base.PDEBase.use_noise_realization`
+    needs to be set to `True`. In this case, solvers call the method
+    ``make_noise_realization``, which takes the state and the backend as arguments and
+    is supposed to return a field (of the same data type as the state), which is a
+    realization of the stochastic noise field that is added on the right hand side of
+    the equation. For example, in a simple Euler-Maruyama solver this term will be
+    multiplied by square root of the time step and then added to the current state.
+    Because this extended method only returns the noise field, it cannot be used in
+    advanced stochastic solvers, such as the Milstein solver.
     """
 
     use_noise_variance: bool = True
