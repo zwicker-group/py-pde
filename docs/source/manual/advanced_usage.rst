@@ -678,9 +678,9 @@ In the simplest case, we thus have
 
 .. code-block:: python
 
-    class NoisyPDE(PDEBase):
+    class NoisyPDE(SDEBase):
 
-        use_noise_variance = True
+        noise_implementation = "variance"
 
         def evolution_rate(self, state, t=0):
             ...
@@ -694,6 +694,11 @@ In the simplest case, we thus have
 
 Here, the factory method returns a function that can be evaluated to determine the noise
 variance depending on the field (and time).
+Because the variance is custom, the equation is assumed to be stochastic even when
+``noise=0``. Custom classes should override
+:attr:`~pde.pdes.base.SDEBase.is_sde` if they can determine when their noise vanishes
+and deterministic solvers may be used. The default additive noise implementation and
+the built-in expression-based PDE can detect zero noise automatically.
 
 Stochastic differential equations with `multiplicative noise <https://en.wikipedia.org/wiki/Multiplicative_noise>`_
 are much more difficult to analyze and simulate.
@@ -712,7 +717,7 @@ needs to return the derivative of the noise variance with respect to the field v
 
     class NoisyPDE(SDEBase):
 
-        use_noise_variance = True
+        noise_implementation = "variance"
 
         def evolution_rate(self, state, t=0):
             ...
@@ -733,7 +738,7 @@ Note that supplying the derivative is also required to use the
 
 Finally, we offer a completely different way of implementing noise, which is a bit more
 low-level.
-Enabling the :attr:`use_noise_realization` flag of the PDE, the solvers look for
+Setting :attr:`~pde.pdes.base.SDEBase.noise_implementation` to ``"realization"``, the solvers look for
 :meth:`~pde.pdes.base.SDEBase.make_noise_realization`, which should return a function
 that can be called to determine a realization of the noise, which will be directly used
 during time stepping.
@@ -743,8 +748,7 @@ In this setup, simple additive noise can be implemented as
 
     class NoisyPDE(SDEBase):
 
-        use_noise_variance = False
-        use_noise_realization = True
+        noise_implementation = "realization"
 
         def make_noise_realization(self, state, backend):
             data_shape = state.data.shape
@@ -760,3 +764,19 @@ For example, it allows implementing non-Gaussian or conserved noise, if this is 
 However, this approach does not benefit from the automatic evaluation of derivatives,
 which is required to use the :class:`~pde.solvers.milstein.MilsteinSolver` and to
 change the interpretation of the equation.
+
+Setting ``noise_implementation = "none"`` disables noise and solves the equation
+deterministically, even if a nonzero variance or custom noise implementation is present.
+Custom implementations of ``is_sde`` must also respect this setting.
+
+The default ``noise_implementation = "legacy"`` resolves the deprecated
+``use_noise_variance`` and ``use_noise_realization`` flags. Existing SDE subclasses
+should replace those flags with ``noise_implementation = "variance"`` or
+``"realization"``. Enabling both legacy flags is no longer supported; select one
+interface instead. If both flags are disabled, the equation is deterministic.
+An explicit ``"variance"``, ``"realization"``, or ``"none"`` selection takes
+precedence over the deprecated flags.
+Stochastic equations must inherit from :class:`~pde.pdes.base.SDEBase` rather than
+:class:`~pde.pdes.base.PDEBase`.
+Solvers reject unrecognized noise implementations with ``NotImplementedError``;
+support for a specific interface can also depend on the solver and backend.

@@ -54,6 +54,18 @@ def test_implicit_stochastic_solvers(backend, rng):
     assert not solver2.info.get("dt_adaptive", False)
 
 
+@pytest.mark.parametrize(
+    "backend", ["numpy", "numba", "jax-cpu", "torch-cpu"], indirect=True
+)
+def test_implicit_rejects_noise_realization(backend):
+    """Reject the realization interface across implicit solver backends."""
+    eq = DiffusionPDE()
+    eq.noise_implementation = "realization"
+    field = ScalarField(UnitGrid([4]))
+    with pytest.raises(NotImplementedError, match="realization"):
+        eq.solve(field, t_range=0.1, dt=0.1, solver="implicit", backend=backend)
+
+
 @pytest.mark.parametrize("backend", ["jax-cpu", "torch-cpu"], indirect=True)
 def test_accelerated_implicit_euler_uses_end_time(backend):
     """Evaluate a nonautonomous equation at the end of the implicit step."""

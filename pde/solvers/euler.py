@@ -27,16 +27,6 @@ if TYPE_CHECKING:
     from ..tools.typing import InnerStepperType, TField, TNativeArray
 
 
-def _DUMMY_FUNCTION():
-    """Dummy function that we need to define so numba can determine types correctly."""
-    return 0
-
-
-def _DUMMY_FUNCTION_2ARGS(state_data, t):
-    """Dummy function that we need to define so numba can determine types correctly."""
-    return state_data
-
-
 class EulerSolver(AdaptiveSolverBase):
     """Explicit Euler solver."""
 
@@ -79,42 +69,32 @@ class EulerSolver(AdaptiveSolverBase):
             Function that updates the state by one time step. The function call
             signature is `(state_data: numpy.ndarray, t: float)`.
         """
-        # create deterministic part
-        rhs_pde = self.backend.make_pde_rhs(self.pde, state)
+        from ..pdes.base import SDEBase
 
-        # handle with first noise interface based on supplying the noise variance
-        noise_drift_factor = self.pde._noise_drift_factor
-        has_noise_drift_term = noise_drift_factor != 0
-        if use_noise_variance := self.pde.use_noise_variance:
-            noise_var = self.pde.make_noise_variance(  # type: ignore
+        if not isinstance(self.pde, SDEBase):
+            msg = "Stochastic equations must inherit from SDEBase."
+            raise TypeError(msg)
+        implementation = self.pde._get_noise_implementation()
+        if implementation == "variance":
+            rhs_pde = self.backend.make_pde_rhs(self.pde, state)
+            noise_drift_factor = self.pde._noise_drift_factor
+            has_noise_drift_term = noise_drift_factor != 0
+            noise_var = self.pde.make_noise_variance(  # type: ignore[call-overload]
                 state, backend=self.backend, ret_diff=has_noise_drift_term
             )
+            noise_var = self.backend.compile_function(noise_var)
             gaussian_noise = self.backend.make_gaussian_noise(state, rng=self.pde.rng)
-        else:
-            noise_var = _DUMMY_FUNCTION_2ARGS
-            gaussian_noise = self.backend.compile_function(_DUMMY_FUNCTION)
-        noise_var = self.backend.compile_function(noise_var)
+            dt_sqrt = math.sqrt(dt)
+            inv_cell = 1 / state.grid.cell_volumes
 
-        # handle with second noise interface based on supplying a realization
-        if use_noise_realization := self.pde.use_noise_realization:
-            rhs_noise = self.pde.make_noise_realization(state, backend=self.backend)  # type: ignore
-        else:
-            rhs_noise = _DUMMY_FUNCTION_2ARGS
-        rhs_noise = self.backend.compile_function(rhs_noise)
+            def single_step_variance(
+                state_data: TNativeArray, t: float
+            ) -> TNativeArray:
+                """Perform one Euler-Maruyama step using the noise variance."""
+                nx = get_array_namespace(state_data)
 
-        # noise increment scales with square root of time step
-        dt_sqrt = math.sqrt(dt)
-        # noise variance scales with inverse cell volumes
-        inv_cell = 1 / state.grid.cell_volumes
-
-        def single_step(state_data: TNativeArray, t: float) -> TNativeArray:
-            """Perform a single Euler-Maruyama step."""
-            # support any backend following Python Array API
-            nx = get_array_namespace(state_data)
-
-            # The rate can alias state_data, so scale it before adding noise.
-            drift_step = dt * rhs_pde(state_data, t)
-            if use_noise_variance:
+                # The rate can alias state_data, so scale it before adding noise.
+                drift_step = dt * rhs_pde(state_data, t)
                 # The variance or its derivative can be a view of state_data.
                 # Compute both coefficients before the first in-place update.
                 if has_noise_drift_term:
@@ -126,24 +106,45 @@ class EulerSolver(AdaptiveSolverBase):
                     noise_var_field = noise_var(state_data, t)
                 noise_scale = nx.sqrt(noise_var_field * inv_cell)
 
-            # handle second noise interface first so it uses the unchanged field
-            if use_noise_realization:
-                noise_realization = rhs_noise(state_data, t)
-                if noise_realization is not None:
-                    state_data += dt_sqrt * noise_realization
-
-            # apply the deterministic part and the additive noise
-            state_data += drift_step
-
-            if use_noise_variance:
+                state_data += drift_step
                 dW = gaussian_noise()
                 state_data += dt_sqrt * noise_scale * dW
 
-                # add a drift term if the interpretation is not Itô
                 if has_noise_drift_term:
                     state_data += noise_drift
 
-            return state_data
+                return state_data  # type: ignore[no-any-return]
+
+            single_step = single_step_variance
+
+        elif implementation == "realization":
+            rhs_pde = self.backend.make_pde_rhs(self.pde, state)
+            # Validate the interpretation, which may have changed since initialization.
+            _ = self.pde._noise_drift_factor
+            rhs_noise = self.pde.make_noise_realization(state, backend=self.backend)
+            rhs_noise = self.backend.compile_function(rhs_noise)
+            dt_sqrt = math.sqrt(dt)
+
+            def single_step_realization(
+                state_data: TNativeArray, t: float
+            ) -> TNativeArray:
+                """Perform one Euler-Maruyama step using a noise realization."""
+                # Evaluate the drift and realization before modifying the field.
+                drift_step = dt * rhs_pde(state_data, t)
+                noise_realization = rhs_noise(state_data, t)
+                if noise_realization is not None:
+                    state_data += dt_sqrt * noise_realization
+                state_data += drift_step
+                return state_data
+
+            single_step = single_step_realization
+
+        elif implementation == "none":
+            msg = "A stochastic equation must select a noise implementation."
+            raise ValueError(msg)
+        else:
+            msg = f"Euler solver does not support noise {implementation!r}."
+            raise NotImplementedError(msg)
 
         self._logger.info(
             "Initialize explicit Euler-Maruyama single-step update with dt=%g", dt
@@ -203,7 +204,7 @@ class EulerSolver(AdaptiveSolverBase):
         # defining `_make_single_step_error_estimate` to do some optimizations. In
         # particular, we reuse the calculated right hand side in cases where the step
         # was not successful.
-        if getattr(self.pde, "is_sde", False):
+        if self.pde.is_sde:
             msg = "Cannot use adaptive stepping with stochastic equation"
             raise RuntimeError(msg)
 

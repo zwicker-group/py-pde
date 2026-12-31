@@ -21,6 +21,7 @@ from pde.solvers import (
     Controller,
     CrankNicolsonSolver,
     EulerSolver,
+    ExplicitMPISolver,
     ImplicitSolver,
     MilsteinSolver,
     RungeKuttaLegendreSolver,
@@ -66,6 +67,123 @@ def test_solver_registration():
     assert "implicit" in solvers
     assert "crank-nicolson" in solvers
     assert "scipy" in solvers
+
+
+@pytest.mark.parametrize("solver_class", [EulerSolver, ImplicitSolver, MilsteinSolver])
+def test_unknown_noise_implementation_after_solver_creation(solver_class, monkeypatch):
+    """Stochastic solvers reject unknown noise implementations."""
+    eq = DiffusionPDE(noise=1)
+    solver = solver_class(eq, backend="numpy")
+    monkeypatch.setattr(eq, "_get_noise_implementation", lambda: "future-noise")
+    with pytest.raises(NotImplementedError, match="future-noise"):
+        solver.make_stepper(ScalarField(UnitGrid([4])), dt=0.1)
+
+
+def test_unknown_noise_implementation_mpi(monkeypatch):
+    """The MPI solver's Euler step rejects unknown noise implementations."""
+    eq = DiffusionPDE(noise=1)
+    solver = ExplicitMPISolver(eq, backend="numpy")
+    monkeypatch.setattr(eq, "_get_noise_implementation", lambda: "future-noise")
+    with pytest.raises(NotImplementedError, match="future-noise"):
+        solver._make_single_step_fixed_dt(ScalarField(UnitGrid([4])), dt=0.1)
+
+
+@pytest.mark.parametrize("base", [EulerSolver, ImplicitSolver, MilsteinSolver])
+def test_custom_solver_accepts_future_noise_implementation(base, monkeypatch):
+    """A solver can implement a new interface without a central registry."""
+    monkeypatch.setattr(base, "_subclasses", base._subclasses.copy())
+
+    class FutureSolver(base):
+        name = f"future-noise-test-{base.name}"
+
+        def _make_single_step_fixed_dt_stochastic(self, state, dt):
+            assert self.pde._get_noise_implementation() == "future-noise"
+            return lambda state_data, t: state_data
+
+    eq = DiffusionPDE(noise=1)
+    monkeypatch.setattr(eq, "_get_noise_implementation", lambda: "future-noise")
+    solver = FutureSolver(eq, backend="numpy")
+    field = ScalarField(UnitGrid([4]), 1)
+    result = Controller(solver, t_range=0.1, tracker=None).run(field, dt=0.1)
+    np.testing.assert_equal(result.data, field.data)
+
+
+@pytest.mark.parametrize(
+    ("solver_class", "backend"),
+    [
+        (EulerSolver, "numpy"),
+        (EulerSolver, "numba"),
+        (EulerSolver, "jax-cpu"),
+        (EulerSolver, "torch-cpu"),
+        (ImplicitSolver, "numpy"),
+        (ImplicitSolver, "numba"),
+        (ImplicitSolver, "jax-cpu"),
+        (ImplicitSolver, "torch-cpu"),
+        (MilsteinSolver, "numpy"),
+        (MilsteinSolver, "numba"),
+        (MilsteinSolver, "torch-cpu"),
+    ],
+    indirect=["backend"],
+)
+def test_unknown_noise_implementation_at_stepper_creation(
+    solver_class, backend, monkeypatch
+):
+    """Reject implementations changed after the solver has been created."""
+    eq = DiffusionPDE(noise=1)
+    solver = solver_class(eq, backend=backend)
+    monkeypatch.setattr(eq, "_get_noise_implementation", lambda: "future-noise")
+    field = ScalarField(UnitGrid([4]), 1.0)
+    with pytest.raises(NotImplementedError, match="future-noise"):
+        Controller(solver, t_range=0.1, tracker=None).run(field, dt=0.1)
+
+
+@pytest.mark.parametrize(
+    ("solver_class", "backend"),
+    [
+        (AdamsBashforthSolver, "numpy"),
+        (AdamsBashforthSolver, "numba"),
+        (AdamsBashforthSolver, "jax-cpu"),
+        (AdamsBashforthSolver, "torch-cpu"),
+        (CrankNicolsonSolver, "numpy"),
+        (CrankNicolsonSolver, "jax-cpu"),
+        (CrankNicolsonSolver, "torch-cpu"),
+        (RungeKuttaSolver, "numpy"),
+        (RungeKuttaSolver, "torch-cpu"),
+        (RungeKuttaLegendreSolver, "numpy"),
+        (ScipySolver, "numpy"),
+    ],
+    indirect=["backend"],
+)
+@pytest.mark.parametrize("noise", [0, 1])
+def test_deterministic_solver_checks_is_sde(solver_class, backend, noise, monkeypatch):
+    """Deterministic solvers decide whether to reject based on is_sde."""
+    eq = DiffusionPDE(noise=noise)
+    solver = solver_class(eq, backend=backend)
+    monkeypatch.setattr(eq, "_get_noise_implementation", lambda: "future-noise")
+    field = ScalarField(UnitGrid([4]), 1.0)
+    if noise:
+        with pytest.raises(RuntimeError, match="stochastic"):
+            solver.make_stepper(field, dt=0.1)
+    else:
+        solver.make_stepper(field, dt=0.1)
+
+
+@pytest.mark.parametrize("solver_class", [EulerSolver, RungeKuttaSolver])
+@pytest.mark.parametrize(
+    "backend", ["numpy", "numba", "jax-cpu", "torch-cpu"], indirect=True
+)
+@pytest.mark.parametrize("noise", [0, 1])
+def test_adaptive_solver_checks_is_sde(solver_class, backend, noise, monkeypatch):
+    """Adaptive solvers decide whether to reject based on is_sde."""
+    eq = DiffusionPDE(noise=noise)
+    solver = solver_class(eq, backend=backend, adaptive=True)
+    monkeypatch.setattr(eq, "_get_noise_implementation", lambda: "future-noise")
+    field = ScalarField(UnitGrid([4]))
+    if noise:
+        with pytest.raises(RuntimeError, match="stochastic"):
+            solver.make_stepper(field, dt=0.1)
+    else:
+        solver.make_stepper(field, dt=0.1)
 
 
 def test_solver_in_pde_class(rng):

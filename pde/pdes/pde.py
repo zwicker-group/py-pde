@@ -336,12 +336,21 @@ class PDE(SDEBase):
     @property
     def is_sde(self) -> bool:
         """bool: flag indicating whether this is a stochastic differential equation"""
+        if getattr(self.make_noise_variance, "__func__", None) is not (
+            PDE.make_noise_variance
+        ):
+            return super().is_sde
+
         # do not assume `_noise_expr` is defined in case __init__ is not called
         noise_expr = getattr(self, "_noise_expr", None)
+        implementation = self._get_noise_implementation()
+        if implementation == "realization":
+            return True
+        if implementation == "none":
+            return False
         if noise_expr is None:
-            return super().is_sde
-        has_noise_var = any(not expr.is_zero for expr in noise_expr.values())
-        return (self.use_noise_variance and has_noise_var) or self.use_noise_realization
+            return not np.allclose(getattr(self, "noise", 0), 0, atol=1e-14)
+        return any(not expr.is_zero for expr in noise_expr.values())
 
     def _check_identifier(self, name: str) -> None:
         """Checks the identifier of a field name.

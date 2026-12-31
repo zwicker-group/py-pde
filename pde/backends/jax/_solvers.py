@@ -151,10 +151,6 @@ def _make_implicit_single_step(
     solver: ImplicitSolver, state: TField
 ) -> Callable[[Array, float], Array]:
     """Compile the fixed-point loop and check convergence on the host."""
-    if solver.pde.use_noise_realization:
-        msg = "Implicit stepper cannot handle `make_noise_realization` interface"
-        raise NotImplementedError(msg)
-
     dt = float(solver.info["dt"])
     backend = solver.backend
     rhs_pde = backend.make_pde_rhs(solver.pde, state)
@@ -164,8 +160,12 @@ def _make_implicit_single_step(
     solver.info["function_evaluations"] = 0
     solver.info["stochastic"] = solver.pde.is_sde
 
-    if solver.pde.is_sde and solver.pde.use_noise_variance:
+    if solver.pde.is_sde:
         assert isinstance(solver.pde, SDEBase)
+        implementation = solver.pde._get_noise_implementation()
+        if implementation != "variance":
+            msg = f"Implicit solver does not support noise {implementation!r}."
+            raise NotImplementedError(msg)
         stochastic_pde = solver.pde
         noise_drift_factor = stochastic_pde._noise_drift_factor
         has_noise_drift_term = noise_drift_factor != 0
@@ -423,6 +423,10 @@ def _make_adaptive_stepper_euler(
             Function that advances the state from ``t_start`` to ``t_end`` with
             signature ``(state_data, t_start, t_end) -> (state_data, t_final)``.
     """
+    if solver.pde.is_sde:
+        msg = "Adaptive stepping does not support stochastic equations"
+        raise RuntimeError(msg)
+
     # add extra information
     solver.info["dt_adaptive"] = solver.adaptive
     solver.info["dt_statistics"] = OnlineStatistics()
