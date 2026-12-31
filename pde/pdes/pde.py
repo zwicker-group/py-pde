@@ -1213,7 +1213,11 @@ class PDE(SDEBase):
 
         # prepare homogeneous state
         if isinstance(state_hom, dict):
-            state_dict = state_hom
+            if set(state_hom) != set(self.variables):
+                msg = f"`state_hom` needs values for the fields {self.variables}"
+                raise ValueError(msg)
+            # the matrix columns need to have the same order as the equations
+            state_dict = {v: state_hom[v] for v in self.variables}
         else:
             dim = len(self.variables)
             if isinstance(state_hom, numbers.Number):
@@ -1229,8 +1233,10 @@ class PDE(SDEBase):
                 raise TypeError(msg)
 
         # prepare expressions
+        values = {k: v for k, v in self.consts.items() if isinstance(v, numbers.Number)}
+        values["t"] = t
         expressions = [
-            expr._sympy_expr.subs("t", t) for expr in self._rhs_expr.values()
+            expr._sympy_expr.subs(values) for expr in self._rhs_expr.values()
         ]
 
         # determine dispersion matrix
