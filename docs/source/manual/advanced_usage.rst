@@ -261,6 +261,8 @@ raising :class:`StopIteration` (this latter function does not work with all back
 
 .. code-block:: python
 
+    from pde.tools.misc import get_array_namespace
+
     class AbortEarlyPDE(PDEBase):
 
         def make_post_step_hook(self, state, backend):
@@ -268,7 +270,8 @@ raising :class:`StopIteration` (this latter function does not work with all back
 
             def post_step_hook(state_data, t, post_step_data):
                 """Limit state to [-1, 1] & abort when standard deviation exceeds 1."""
-                np.clip(state_data, -1, 1, out=state_data)  # limit state
+                nx = get_array_namespace(state_data)  # support different array backends
+                state_data = nx.clip(state_data, -1, 1)  # limit state
                 if state_data.std() > 1:
                     raise StopIteration  # abort simulation
                 post_step_data += 1  # increment number of times hook was called
@@ -282,11 +285,13 @@ raising :class:`StopIteration` (this latter function does not work with all back
 
 We here use a simple constant evolution equation. The hook defined by the first method
 does two things: First, it limits the state to the interval `[-1, 1]` using
-:func:`numpy.clip`. Second, it evaluates the standard deviation across the entire data,
+:func:`numpy.clip` or the equivalent functions of other array backends determined using
+:func:`~pde.tools.misc.get_array_namespace`.
+Second, it evaluates the standard deviation across the entire data,
 aborting the simulation when the value exceeds one. Note that the hook always receives
-the data as a :class:`~numpy.ndarray` and not as a full field class. The hook can
-also keep track of additional data via :code:`post_step_data`, which is a
-:class:`~numpy.ndarray` that can be updated in place.
+the data as a simple array (:class:`numpy.ndarray`, :class:`jax.array`,
+:class:`torch.Tensor`, etc.) and not as a full field class. The hook can
+also keep track of additional data via :code:`post_step_data`.
 
 
 Low-level operators
@@ -715,6 +720,8 @@ needs to return the derivative of the noise variance with respect to the field v
 
 .. code-block:: python
 
+    from pde.tools.misc import get_array_namespace
+
     class NoisyPDE(SDEBase):
 
         noise_implementation = "variance"
@@ -751,11 +758,13 @@ In this setup, simple additive noise can be implemented as
         noise_implementation = "realization"
 
         def make_noise_realization(self, state, backend):
-            data_shape = state.data.shape
-            scale = np.sqrt(1 / state.grid.cell_volumes)
+            # ensure that the implementation works on different backends
+            noise = backend.make_gaussian_noise(state)
+            scale_np = np.sqrt(1 / state.grid.cell_volumes)
+            scale_native = backend.numpy_to_native(scale_np)
 
             def noise_realization(state_data, t):
-                return scale * np.random.randn(*data_shape)
+                return scale_native * noise()
 
             return noise_realization
 

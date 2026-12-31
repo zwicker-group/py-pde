@@ -18,9 +18,8 @@ class; see :doc:`the example <../simple_pdes/pde_brusselator_expression>`. Howev
 implementation is less flexible and might be more difficult to extend later.
 """
 
-import numpy as np
-
 from pde import FieldCollection, PDEBase, PlotTracker, ScalarField, UnitGrid
+from pde.tools.misc import get_array_namespace
 
 
 class BrusselatorPDE(PDEBase):
@@ -57,12 +56,13 @@ class BrusselatorPDE(PDEBase):
         )
 
         def pde_rhs(state_data, t):
+            nx = get_array_namespace(state_data)
             u = state_data[0]
             v = state_data[1]
 
             rate_u = d0 * laplace(u) + a - (1 + b) * u + v * u**2
             rate_v = d1 * laplace(v) + b * u - v * u**2
-            return np.stack((rate_u, rate_v))
+            return nx.stack((rate_u, rate_v))
 
         return pde_rhs
 

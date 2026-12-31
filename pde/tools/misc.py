@@ -384,8 +384,8 @@ def get_array_namespace(arr: TNativeArray) -> types.ModuleType:
     """Get the namespace associated with an array.
 
     This function should be used to write general functions that can work with many
-    backends, such as :mod:`jax`. We define this as a function, so we can overload this
-    function for the `numba` backend, which does not yet support __array_namespace__.
+    backends, such as :mod:`jax`. We define this as a function, so we can also use it
+    for the :mod:`torch` backend, which does not yet support ``__array_namespace__``.
 
     Args:
         arr (:class:`~numpy.ndarray` or another array type):
@@ -395,7 +395,7 @@ def get_array_namespace(arr: TNativeArray) -> types.ModuleType:
         A python module defining typical functions that can be applied to arrays. In
         many cases this will be :mod:`numpy`.
     """
-    if arr.__class__.__name__ == "Tensor":
+    if arr.__class__.__module__ == "torch" and arr.__class__.__name__ == "Tensor":
         # likely a torch Tensor
         import torch
 
