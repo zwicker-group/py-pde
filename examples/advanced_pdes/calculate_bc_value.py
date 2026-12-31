@@ -12,6 +12,7 @@ from typing import NamedTuple
 import numpy as np
 
 from pde import PDEBase, ScalarField, UnitGrid
+from pde.tools.misc import get_array_namespace
 
 
 class BCValueArgs(NamedTuple):
@@ -39,7 +40,8 @@ class MyPDE(PDEBase):
 
         def pde_rhs(state_data, t=0):
             """Compilable implementation of right hand side."""
-            bc_values = np.ones(state_data.shape[0])  # custom BC calculation
+            nx = get_array_namespace(state_data)
+            bc_values = nx.ones(state_data.shape[0], dtype=state_data.dtype)
             args = BCValueArgs(value=bc_values, t=t)
             return laplace(state_data, args=args)
 
