@@ -331,14 +331,20 @@ def test_movie_storage_single_time(tmp_path):
 @pytest.mark.skipif(not module_available("av"), reason="requires `av`")
 @pytest.mark.parametrize("write_times", [False, True])
 @pytest.mark.parametrize("t_start", [None, 6])
-def test_movie_storage_start_time(write_times, t_start, tmp_path, caplog):
+@pytest.mark.parametrize("adaptive", [False, True])
+def test_movie_storage_start_time(write_times, t_start, adaptive, tmp_path, caplog):
     """Test the times of simulations that do not start at t=0."""
     path = tmp_path / "test_movie_start_time.avi"
     field = pde.ScalarField(pde.UnitGrid([4]), 0.5)
     writer = MovieStorage(path, write_times=write_times)
     tracker = writer.tracker(pde.ConstantInterrupts(1, t_start=t_start))
     pde.DiffusionPDE().solve(
-        field, t_range=(5, 8), dt=0.1, backend="numpy", tracker=tracker
+        field,
+        t_range=(5, 8),
+        dt=0.1,
+        backend="numpy",
+        adaptive=adaptive,
+        tracker=tracker,
     )
 
     times = np.arange(5 if t_start is None else t_start, 9)

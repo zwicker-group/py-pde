@@ -432,7 +432,11 @@ class MovieStorage(StorageBase):
             t_start = self.info.get("t_start")
             if t_start is None or time > t_start:
                 self.info["t_start"] = float(time)
-                self._container.metadata["comment"] = self._get_metadata()
+                # `self.info` might by now contain items that cannot be serialized, like
+                # the statistics of an adaptive solver, so we only change this one value
+                metadata = json.loads(self._container.metadata["comment"])
+                metadata["t_start"] = self.info["t_start"]
+                self._container.metadata["comment"] = json.dumps(metadata)
 
         if self._times_file:
             # write exact time to file
