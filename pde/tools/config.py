@@ -94,6 +94,8 @@ class Parameter:
         if self.cls is _OMITTED:
             if self.default_value is None:
                 self.cls = object
+            elif isinstance(self.default_value, bool):
+                self.cls = bool
             elif isinstance(self.default_value, (int, np.integer)):
                 self.cls = float
             else:
@@ -286,6 +288,8 @@ class _ConfigDataDict(dict):
 
         if value is None:
             cls = object
+        elif isinstance(value, bool):
+            cls = bool
         elif isinstance(value, (int, np.integer)):
             cls = float  # assume that numbers can in principle be floats
         else:

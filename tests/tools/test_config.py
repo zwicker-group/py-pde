@@ -51,6 +51,13 @@ def test_parameter_current_value():
     assert p.convert() == 1
 
 
+def test_config_keeps_bool_values():
+    """Test that boolean values are not converted to floats."""
+    c = Config({"flag": True}, mode="insert")
+    assert c["flag"] is True
+    assert Parameter(False).convert() is False
+
+
 def test_config_backends():
     """Test configuration system."""
     # the package-level config is populated with backend defaults during import
