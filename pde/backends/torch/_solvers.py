@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import torch
@@ -13,6 +13,7 @@ from torch import Tensor
 
 from pde.backends.torch import TorchBackend
 
+from ...pdes.base import SDEBase
 from ...solvers import (
     AdamsBashforthSolver,
     CrankNicolsonSolver,
@@ -28,7 +29,6 @@ from .utils import TorchOperatorBase
 if TYPE_CHECKING:
     from numpy.typing import DTypeLike
 
-    from ...pdes.base import SDEBase
     from ...tools.typing import StepperHook, TField
     from .typing import TorchInnerStepperType, TorchRHSType
 
@@ -289,17 +289,19 @@ class TorchImplicitEulerStepper(TorchStepper):
         self.rhs = backend.make_pde_rhs(solver.pde, state)
         self.maxiter = int(solver.maxiter)
         self.maxerror2 = float(solver.maxerror**2)
-        self.use_noise_variance = solver.pde.is_sde and solver.pde.use_noise_variance
-        if self.use_noise_variance:
-            stochastic_pde = cast("SDEBase", solver.pde)
-            self.noise_drift_factor = stochastic_pde._noise_drift_factor
+        self.is_sde = solver.pde.is_sde
+        if self.is_sde:
+            assert isinstance(solver.pde, SDEBase)
+            implementation = solver.pde._get_noise_implementation()
+            if implementation != "variance":
+                msg = f"Torch implicit does not support noise {implementation!r}."
+                raise NotImplementedError(msg)
+            self.noise_drift_factor = solver.pde._noise_drift_factor
             self.has_noise_drift_term = self.noise_drift_factor != 0
-            self.noise_var = stochastic_pde.make_noise_variance(  # type: ignore
+            self.noise_var = solver.pde.make_noise_variance(  # type: ignore
                 state, backend=backend, ret_diff=self.has_noise_drift_term
             )
-            self.gaussian_noise = backend.make_gaussian_noise(
-                state, rng=stochastic_pde.rng
-            )
+            self.gaussian_noise = backend.make_gaussian_noise(state, rng=solver.pde.rng)
             self.register_array("inv_cell", 1 / state.grid.cell_volumes)
 
         solver.info["function_evaluations"] = 0
@@ -309,7 +311,7 @@ class TorchImplicitEulerStepper(TorchStepper):
         """Solve one implicit step and reject an unconverged result."""
         rate_t = self.rhs(state_data, t)
         reference = state_data
-        if self.use_noise_variance:
+        if self.is_sde:
             if self.has_noise_drift_term:
                 noise_var, noise_var_diff = self.noise_var(state_data, t)
             else:
@@ -437,7 +439,11 @@ class TorchEulerMaruyamaStepper(TorchEulerStepper):
     def __init__(self, solver: EulerSolver, state: TField):
         """Initialize the Euler-Maruyama single-step module."""
         super().__init__(solver, state)
-        assert solver.pde.use_noise_variance
+        assert isinstance(solver.pde, SDEBase)
+        implementation = solver.pde._get_noise_implementation()
+        if implementation != "variance":
+            msg = f"Torch Euler solver does not support noise {implementation!r}."
+            raise NotImplementedError(msg)
         self.noise_drift_factor = solver.pde._noise_drift_factor
         self.has_noise_drift_term = self.noise_drift_factor != 0
         # store function calculating the noise variance
@@ -479,10 +485,14 @@ class TorchEulerMilsteinStepper(TorchEulerStepper):
     def __init__(self, solver: MilsteinSolver, state: TField):
         """Initialize the Euler-Milstein single-step module."""
         super().__init__(solver, state)
-        assert solver.pde.use_noise_variance
+        assert isinstance(solver.pde, SDEBase)
+        implementation = solver.pde._get_noise_implementation()
+        if implementation != "variance":
+            msg = f"Torch Milstein solver does not support noise {implementation!r}."
+            raise NotImplementedError(msg)
         self.noise_drift_factor = solver.pde._noise_drift_factor
         # store function calculating the noise variance
-        self.noise_var = solver.pde.make_noise_variance(  # type: ignore
+        self.noise_var = solver.pde.make_noise_variance(
             state, backend=solver.backend, ret_diff=True
         )
         # store function calculating gaussian white noise
@@ -496,7 +506,7 @@ class TorchEulerMilsteinStepper(TorchEulerStepper):
         """Basic implementation of Euler-Milstein scheme."""
         # evaluate deterministic part and variance without modifying field, yet
         evolution_rate = self.rhs(state_data, t)
-        noise_var, noise_var_diff = self.noise_var(state_data, t)
+        noise_var, noise_var_diff = self.noise_var(state_data, t)  # type: ignore[arg-type]
 
         # change the state
         dW = torch.sqrt(dt) * self.gaussian_noise()
@@ -591,10 +601,7 @@ def _make_fixed_stepper(solver: SolverBase, state: TField) -> TorchInnerStepperT
     post_step_hook = _make_post_step_hook(solver, state, backend=solver.backend)
 
     # get compiled version of a single step
-    if solver.pde.is_sde and solver.pde.use_noise_realization:
-        msg = "make_noise_realization interface not supported by torch backend"
-        raise NotImplementedError(msg)
-    if isinstance(solver, MilsteinSolver):
+    if isinstance(solver, MilsteinSolver) and solver.pde.is_sde:
         stepper: TorchStepper = TorchEulerMilsteinStepper(solver, state)
     elif isinstance(solver, AdamsBashforthSolver):
         stepper = TorchAdamsBashforthStepper(solver, state)

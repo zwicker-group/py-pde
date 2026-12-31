@@ -2,6 +2,8 @@
 .. codeauthor:: David Zwicker <david.zwicker@ds.mpg.de>
 """
 
+import logging
+
 import numpy as np
 import pytest
 from scipy import stats
@@ -307,8 +309,30 @@ def test_stochastic_adaptive_solver(caplog, rng):
         c.run(field, dt=1e-2)
 
 
+@pytest.mark.parametrize("base", [DiffusionPDE, PDE])
+def test_custom_variance_without_noise_parameter(base, caplog):
+    """Actually apply custom noise even when the inherited noise parameter is zero."""
+
+    class CustomNoise(base):
+        def make_noise_variance(self, state, *, backend, ret_diff=False):
+            return lambda state_data, t: 1.0
+
+    args = ({"u": 0},) if base is PDE else ()
+    eq = CustomNoise(*args, rng=np.random.default_rng(42))
+    field = ScalarField(UnitGrid([4]), 0)
+    with caplog.at_level(logging.WARNING):
+        result = eq.solve(
+            field, t_range=0.25, dt=0.25, solver="euler", backend="numpy", tracker=None
+        )
+    assert "is_sde" in caplog.text
+    expected = 0.5 * np.random.default_rng(42).standard_normal(field.data.shape)
+    np.testing.assert_allclose(result.data, expected)
+    assert eq.diagnostics["solver"]["stochastic"]
+
+
 @pytest.mark.parametrize(("variance", "derivative"), [("u", 1), ("u**2 / 2", 2)])
-def test_euler_noise_at_start_of_step(variance, derivative):
+@pytest.mark.parametrize("implementation", ["legacy", "variance"])
+def test_euler_noise_at_start_of_step(variance, derivative, implementation):
     """Evaluate the variance and its derivative before updating the field."""
     field = ScalarField(UnitGrid([4]), 2.0)
     eq = PDE(
@@ -317,6 +341,7 @@ def test_euler_noise_at_start_of_step(variance, derivative):
         noise_interpretation="stratonovich",
         rng=np.random.default_rng(42),
     )
+    eq.noise_implementation = implementation
     dt = 0.25
     result = eq.solve(
         field, t_range=dt, dt=dt, solver="euler", backend="numpy", tracker=None
@@ -333,8 +358,7 @@ def test_euler_drift_with_noise_realization(backend):
     """Evaluate the drift and the noise realization at the same initial state."""
 
     class MultiplicativeNoisePDE(PDE):
-        use_noise_variance = False
-        use_noise_realization = True
+        noise_implementation = "realization"
 
         def make_noise_realization(self, state, backend):
             def realization(state_data, t):
@@ -352,14 +376,132 @@ def test_euler_drift_with_noise_realization(backend):
     np.testing.assert_allclose(result.data, 2 + dt * 2 + np.sqrt(dt) * 2)
 
 
+def test_euler_noise_realization_none():
+    """A missing noise realization leaves only the deterministic increment."""
+
+    class NoNoiseRealization(PDE):
+        noise_implementation = "realization"
+
+        def make_noise_realization(self, state, backend):
+            def realization(state_data, t):
+                return None
+
+            return realization
+
+    eq = NoNoiseRealization({"u": "u"})
+    field = ScalarField(UnitGrid([4]), 2.0)
+    result = eq.solve(
+        field, t_range=0.25, dt=0.25, solver="euler", backend="numpy", tracker=None
+    )
+    np.testing.assert_allclose(result.data, 2.5)
+
+
+@pytest.mark.parametrize("backend", ["numpy", "numba"], indirect=True)
+def test_legacy_noise_realization(backend):
+    """Run an SDE using the deprecated realization flags."""
+
+    class LegacyNoisePDE(PDE):
+        use_noise_variance = False
+        use_noise_realization = True
+
+        def make_noise_realization(self, state, backend):
+            def realization(state_data, t):
+                return state_data
+
+            return realization
+
+    field = ScalarField(UnitGrid([4]), 2.0)
+    with pytest.warns(DeprecationWarning, match="noise_implementation"):
+        eq = LegacyNoisePDE({"u": "u"})
+    with pytest.warns(DeprecationWarning, match="noise_implementation"):
+        result = eq.solve(
+            field, t_range=0.25, dt=0.25, solver="euler", backend=backend, tracker=None
+        )
+    np.testing.assert_allclose(result.data, 2 + 0.25 * 2 + np.sqrt(0.25) * 2)
+
+
+def test_milstein_rejects_realization():
+    """Milstein requires the variance interface."""
+    eq = DiffusionPDE()
+    eq.noise_implementation = "realization"
+    state = ScalarField(UnitGrid([3]))
+    with pytest.raises(RuntimeError):
+        eq.solve(state, t_range=1, solver=MilsteinSolver, backend="numpy")
+
+
+def test_legacy_disabled_noise_solves_deterministically():
+    """Disabling both legacy interfaces preserves deterministic stepping."""
+    eq = PDE({"u": "u"}, noise=1)
+    eq.use_noise_variance = False
+    eq.use_noise_realization = False
+    field = ScalarField(UnitGrid([4]), 2.0)
+    with pytest.warns(DeprecationWarning, match="noise_implementation"):
+        result = eq.solve(
+            field, t_range=0.25, dt=0.25, solver="euler", backend="numpy", tracker=None
+        )
+    np.testing.assert_allclose(result.data, 2.5)
+
+
+@pytest.mark.parametrize(
+    "backend", ["numpy", "numba", "jax-cpu", "torch-cpu"], indirect=True
+)
+@pytest.mark.parametrize("solver", ["euler", "implicit", "milstein"])
+def test_noise_implementation_none(backend, solver):
+    """Disable custom noise and solve deterministically on each backend."""
+    if backend.implementation == "jax" and solver == "milstein":
+        pytest.skip("The JAX backend does not support the Milstein solver")
+
+    class CustomNoise(PDE):
+        noise_implementation = "none"
+
+        def make_noise_variance(self, state, *, backend, ret_diff=False):
+            msg = "Noise variance must not be evaluated"
+            raise AssertionError(msg)
+
+        def make_noise_realization(self, state, *, backend):
+            msg = "Noise realization must not be evaluated"
+            raise AssertionError(msg)
+
+    eq = CustomNoise({"u": 0}, noise={"u": "u**2"})
+    assert not eq.is_sde
+    field = ScalarField(UnitGrid([4]), 2.0)
+    result = eq.solve(
+        field, t_range=0.25, dt=0.25, solver=solver, backend=backend, tracker=None
+    )
+    np.testing.assert_allclose(result.data, field.data)
+    assert not eq.diagnostics["solver"]["stochastic"]
+
+
+@pytest.mark.parametrize("backend", ["torch-cpu"], indirect=True)
+def test_milstein_torch_deterministic_variance(backend):
+    """Use deterministic Euler when a custom variance reports no noise."""
+
+    class DeterministicNoise(PDE):
+        noise_implementation = "variance"
+
+        @property
+        def is_sde(self):
+            return False
+
+        def make_noise_variance(self, state, *, backend, ret_diff=False):
+            msg = "Noise variance must not be evaluated"
+            raise AssertionError(msg)
+
+    eq = DeterministicNoise({"u": "u"})
+    field = ScalarField(UnitGrid([4]), 2.0)
+    result = eq.solve(
+        field, t_range=0.25, dt=0.25, solver="milstein", backend=backend, tracker=None
+    )
+    np.testing.assert_allclose(result.data, 2.5)
+
+
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
 def test_stochastic_solvers_two_interfaces(backend, rng):
     """Compare the two noise interfaces of stochastic solvers."""
 
     class DiffusionNoisePDE(DiffusionPDE):
         custom_noise = 0.1
-        use_noise_variance = False
-        use_noise_realization = True
+        noise_implementation = "realization"
 
         def make_noise_realization(self, state, backend):
             data_shape = state.data.shape

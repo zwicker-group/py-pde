@@ -85,10 +85,32 @@ class SolverBase:
                 The backend used for numerical operations
         """
         self.pde = pde
+        self._check_sde_type()
         self.info: dict[str, Any] = {"class": self.__class__.__name__}
         if self.pde:
             self.info["pde_class"] = self.pde.__class__.__name__
         self._backend = backend
+
+    def _check_sde_type(self) -> None:
+        """Check that stochastic equations use the stochastic equation interface."""
+        from ..pdes.base import SDEBase
+
+        pde = self.pde
+        if isinstance(pde, SDEBase):
+            # pde inherits from SDEBase and could thus be an SDE
+            if pde.is_sde and pde._get_noise_implementation() == "none":
+                msg = "A stochastic equation must select a noise implementation."
+                raise ValueError(msg)
+
+        elif (
+            getattr(pde, "is_sde", False)
+            or getattr(pde, "use_noise_variance", False)
+            or getattr(pde, "use_noise_realization", False)
+            or getattr(pde, "noise_implementation", "none") != "none"
+        ):
+            # pde looks like an SDE, but does not inherit from SDEBase
+            msg = "Stochastic equations must inherit from SDEBase."
+            raise TypeError(msg)
 
     def __init_subclass__(cls, **kwargs):
         """Initialize class-level attributes of subclasses."""
@@ -385,7 +407,7 @@ class AdaptiveSolverBase(SolverBase):
                 An example for the state from which the grid and other information can
                 be extracted
         """
-        if getattr(self.pde, "is_sde", False):
+        if self.pde.is_sde:
             msg = "Cannot use adaptive stepping with stochastic equation"
             raise RuntimeError(msg)
 
@@ -428,8 +450,7 @@ class AdaptiveSolverBase(SolverBase):
         if not self.adaptive:
             # create a stepping function with fixed steps
             return super()._make_inner_stepper(state)
-        if getattr(self.pde, "is_sde", False):
-            # adaptive stepping functions cannot deal with stochastic PDEs
+        if self.pde.is_sde:
             msg = "Cannot use adaptive stepping with stochastic equation"
             raise RuntimeError(msg)
 

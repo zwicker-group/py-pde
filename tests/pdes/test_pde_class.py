@@ -522,6 +522,8 @@ def test_pde_noise_expression_setting():
     eq = PDE({"a": "0"}, noise={"a": "0 * a"})
     assert not eq.is_sde
     assert eq.noise_expressions == {"a": "0"}
+    eq.noise_implementation = "realization"
+    assert eq.is_sde
 
     # constant noise is not described by expressions
     assert PDE({"a": "0"}, noise=1).noise_expressions == {}

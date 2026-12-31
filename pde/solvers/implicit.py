@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 
 from ..tools.misc import get_array_namespace
 from .base import ConvergenceError, SolverBase
-from .euler import _DUMMY_FUNCTION, _DUMMY_FUNCTION_2ARGS
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -121,8 +120,13 @@ class ImplicitSolver(SolverBase):
             dt (float):
                 Time step of the implicit step
         """
-        if self.pde.use_noise_realization:
-            msg = "Implicit stepper cannot handle `make_noise_realization` interface"
+
+        from ..pdes import SDEBase
+
+        assert isinstance(self.pde, SDEBase)
+        implementation = self.pde._get_noise_implementation()
+        if implementation != "variance":
+            msg = f"Implicit solver does not support noise {implementation!r}."
             raise NotImplementedError(msg)
 
         self.info["function_evaluations"] = 0
@@ -132,14 +136,10 @@ class ImplicitSolver(SolverBase):
         rhs = self.backend.make_pde_rhs(self.pde, state)
         noise_drift_factor = self.pde._noise_drift_factor
         has_noise_drift_term = noise_drift_factor != 0
-        if use_noise_variance := self.pde.use_noise_variance:
-            noise_var = self.pde.make_noise_variance(  # type: ignore
-                state, backend=self.backend, ret_diff=has_noise_drift_term
-            )
-            gaussian_noise = self.backend.make_gaussian_noise(state, rng=self.pde.rng)
-        else:
-            noise_var = _DUMMY_FUNCTION_2ARGS
-            gaussian_noise = self.backend.compile_function(_DUMMY_FUNCTION)
+        noise_var = self.pde.make_noise_variance(  # type: ignore
+            state, backend=self.backend, ret_diff=has_noise_drift_term
+        )
+        gaussian_noise = self.backend.make_gaussian_noise(state, rng=self.pde.rng)
         noise_var = self.backend.compile_function(noise_var)
         # noise variance scales with inverse cell volumes
         inv_cell = 1 / state.grid.cell_volumes
@@ -162,22 +162,19 @@ class ImplicitSolver(SolverBase):
 
             # add the noise to the reference state at the current time point and
             # adept the state at the next time point iterat ively below
-            if use_noise_variance:
-                # The variance or its derivative can be a view of state_data.
-                # Compute both coefficients before the first in-place update.
-                if has_noise_drift_term:
-                    noise_var_field, noise_var_diff_field = noise_var(state_data, t)
-                    noise_drift = (
-                        0.5 * dt * noise_drift_factor * noise_var_diff_field * inv_cell
-                    )
-                else:
-                    noise_var_field = noise_var(state_data, t)
-                noise_scale = nx.sqrt(dt * noise_var_field * inv_cell)
-                state_t += noise_scale * gaussian_noise()
+            # The variance or its derivative can be a view of state_data.
+            if has_noise_drift_term:
+                noise_var_field, noise_var_diff_field = noise_var(state_data, t)
+                noise_drift = (
+                    0.5 * dt * noise_drift_factor * noise_var_diff_field * inv_cell
+                )
+            else:
+                noise_var_field = noise_var(state_data, t)
+            noise_scale = nx.sqrt(dt * noise_var_field * inv_cell)
+            state_t += noise_scale * gaussian_noise()
 
-                # add a drift term if the interpretation is not Itô
-                if has_noise_drift_term:
-                    state_t += noise_drift
+            if has_noise_drift_term:
+                state_t += noise_drift
             state_data = state_t + dt * evolution_rate  # estimated new state
 
             # fixed point iteration for improving state after dt
@@ -200,7 +197,7 @@ class ImplicitSolver(SolverBase):
                 )
                 raise ConvergenceError(msg)
             nfev += n + 1
-            return state_data
+            return state_data  # type: ignore[no-any-return]
 
         self._logger.info(
             "Initialize semi-implicit Euler-Maruyama single-step update with dt=%g",

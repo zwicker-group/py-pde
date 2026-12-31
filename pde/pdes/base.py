@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import warnings
 from abc import ABCMeta, abstractmethod
 from typing import TYPE_CHECKING, Any, Literal, overload
 
@@ -82,13 +83,6 @@ class PDEBase(metaclass=ABCMeta):
     values in its evaluation, the synchronization between nodes needs to be handled. In
     many cases, PDEs are defined locally and no such synchronization is necessary. Note
     that the virtual points at the boundaries are synchronized automatically."""
-
-    use_noise_variance: bool = False
-    """bool: Flag indicating that a stochastic differential equation should be solved
-    with noise given via :meth:`~pde.pdes.base.SDEBase.make_noise_variance`."""
-    use_noise_realization: bool = False
-    """bool: Flag indicating that a stochastic differential equation should be solved
-    with noise given via :meth:`~pde.pdes.base.SDEBase.make_noise_realization`."""
 
     _logger: logging.Logger
 
@@ -532,20 +526,31 @@ class SDEBase(PDEBase):
     defaults to `ito`.
 
     More complex noise, which cannot be expressed by a simple variance (e.g., because it
-    involves differential operators) can be implemented using a different machinery: To
-    enable this, the attribute :attr:`~pde.pdes.base.PDEBase.use_noise_realization`
-    needs to be set to `True`. In this case, solvers call the method
-    ``make_noise_realization``, which takes the state and the backend as arguments and
-    is supposed to return a field (of the same data type as the state), which is a
-    realization of the stochastic noise field that is added on the right hand side of
-    the equation. For example, in a simple Euler-Maruyama solver this term will be
-    multiplied by square root of the time step and then added to the current state.
+    involves differential operators) can be implemented using a different machinery:
+    Set :attr:`noise_implementation` to ``"realization"``. In this case, solvers call
+    :meth:`make_noise_realization`, which returns a function providing a realization
+    of the stochastic noise field. For example, in a simple Euler-Maruyama solver this
+    term will be multiplied by the square root of the time step and then added to the
+    current state.
     Because this extended method only returns the noise field, it cannot be used in
     advanced stochastic solvers, such as the Milstein solver.
     """
 
+    noise_implementation: Literal["variance", "realization", "none", "legacy"] = (
+        "legacy"
+    )
+    """Select ``"variance"`` or ``"realization"`` noise, or ``"none"`` for no noise.
+
+    The default ``"legacy"`` uses the deprecated ``use_noise_variance`` and
+    ``use_noise_realization`` flags. Enable at most one flag. Explicit selections
+    ignore the deprecated flags.
+    """
+
+    # Deprecated on 2026-12-31
     use_noise_variance: bool = True
+    """bool: Deprecated; use :attr:`noise_implementation` instead."""
     use_noise_realization: bool = False
+    """bool: Deprecated; use :attr:`noise_implementation` instead."""
 
     def __init__(
         self,
@@ -559,8 +564,9 @@ class SDEBase(PDEBase):
             noise (float or :class:`~numpy.ndarray`):
                 Variance of the additive Gaussian white noise that is supported for all
                 PDEs by default. If set to zero, a deterministic partial differential
-                equation will be solved. Different noise magnitudes can be supplied for
-                each field in coupled PDEs.
+                equation will be solved unless a custom noise implementation is used.
+                Different noise magnitudes can be supplied for each field in coupled
+                PDEs.
             noise_interpretation (str):
                 Interpretation of the stochastic differential equation. Possible values
                 are `ito`, `stratonovich`, and `anti-ito`. Solvers can use this
@@ -585,27 +591,93 @@ class SDEBase(PDEBase):
         self.noise = np.asanyarray(noise)
         self.noise_interpretation = noise_interpretation
 
-        if self.use_noise_realization and self._noise_drift_factor != 0.0:
+        if self._get_noise_implementation() == "realization" and (
+            self._noise_drift_factor != 0.0
+        ):
             msg = (
                 "User-defined noise_realization does not allow determining drift term "
                 f"required for `{self.noise_interpretation}` interpretation."
             )
             self._logger.warning(msg)
 
+    def _get_noise_implementation(self) -> Literal["variance", "realization", "none"]:
+        """Resolve the selected noise interface, including deprecated flags."""
+        names = ("use_noise_variance", "use_noise_realization")
+        flags_overridden = any(name in self.__dict__ for name in names)
+        for cls in type(self).__mro__:
+            if cls is SDEBase:
+                break
+            flags_overridden |= any(name in cls.__dict__ for name in names)
+        if flags_overridden:
+            warnings.warn(
+                "`use_noise_variance` and `use_noise_realization` are deprecated; "
+                "set `noise_implementation` instead.",
+                DeprecationWarning,
+                stacklevel=3,
+            )
+
+        implementation = self.noise_implementation
+        if implementation == "legacy":
+            if self.use_noise_variance and self.use_noise_realization:
+                msg = (
+                    "Both legacy noise flags are enabled; choose either variance "
+                    "or realization using `noise_implementation`."
+                )
+                raise ValueError(msg)
+            if self.use_noise_variance:
+                return "variance"
+            if self.use_noise_realization:
+                return "realization"
+            return "none"
+        if implementation in ("variance", "realization", "none"):
+            return implementation
+        msg = f"Invalid noise_implementation {implementation!r}"
+        raise ValueError(msg)
+
     @property
     def is_sde(self) -> bool:
         """bool: flag indicating whether this is a stochastic differential equation
 
-        The :class:`SDEBase` class supports additive Gaussian white noise, whose
-        magnitude is controlled by the `noise` property. In this case, `is_sde` is
-        `True` if `self.noise != 0`. Sub-classes might need to set `is_sde` explicitly
-        to signal that they define a stochastic partial differential equation.
+        For ``noise_implementation = "none"``, this returns `False`. For the default
+        additive noise, this checks whether `noise` is nonzero.
+        A custom variance implementation is conservatively treated as stochastic.
+        Custom classes should override this property if they can determine more
+        precisely whether their equation is stochastic.
         """
+        implementation = self._get_noise_implementation()
+        if implementation == "realization":
+            return True
+        if implementation == "none":
+            return False
+        if getattr(self.make_noise_variance, "__func__", None) is not (
+            SDEBase.make_noise_variance
+        ):
+            self._logger.warning(
+                "A custom `make_noise_variance` is assumed to be stochastic. "
+                "Override `is_sde` to specify when the equation is stochastic."
+            )
+            return True
+
         # check for self.noise, but do not assume it is defined in case __init__ is not
         # called in a subclass
         noise = getattr(self, "noise", 0)
-        has_noise_var = not np.allclose(noise, 0, atol=1e-14)
-        return (self.use_noise_variance and has_noise_var) or self.use_noise_realization
+        return not np.allclose(noise, 0, atol=1e-14)
+
+    def make_noise_realization(
+        self, state: TField, *, backend: BackendBase[TNativeArray]
+    ) -> Callable[[TNativeArray, float], TNativeArray | None]:
+        """Make a function that generates a realization of the noise.
+
+        Args:
+            state (:class:`~pde.fields.base.FieldBase`):
+                Example state describing the grid and data shape.
+            backend (:class:`~pde.backends.base.BackendBase`):
+                Backend used to implement the noise.
+
+        Returns:
+            A function taking state data and time and returning a noise realization.
+        """
+        raise NotImplementedError
 
     @overload
     def make_noise_variance(
