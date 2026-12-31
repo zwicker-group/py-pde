@@ -271,6 +271,41 @@ def test_vector_plotting_2d(transpose, rng):
     field.get_vector_data(transpose=transpose, max_points=7)
 
 
+@pytest.mark.parametrize("args", [{}, {"color": "r"}])
+def test_streamplot_update(args, rng):
+    """Test that updating a stream plot only replaces the stream lines."""
+    grid = CartesianGrid([[0, 4], [0, 3]], [8, 6])
+    field = VectorField.random_uniform(grid, 0.1, 0.9, label="flow", rng=rng)
+
+    def get_properties(ax):
+        """Obtain properties of the axes that should not change."""
+        return ax.get_xlabel(), ax.get_ylabel(), ax.get_title(), ax.get_aspect()
+
+    ref = field.plot(method="streamplot", ax_style={"xlim": (1, 3)}, **args)
+    ref.ax.axhline(1)  # additional element, which should not be removed
+    properties = get_properties(ref.ax)
+    color = ref.element.lines.get_color()
+
+    for _ in range(2):
+        new_field = VectorField.random_uniform(grid, 0.1, 0.9, rng=rng)
+        new_field._update_plot(ref)
+
+        assert get_properties(ref.ax) == properties
+        assert ref.ax.get_xlim() == (1, 3)
+        assert len(ref.ax.lines) == 1
+        np.testing.assert_allclose(ref.element.lines.get_color(), color)
+
+        # the plot only contains the stream lines of the new field
+        expected = new_field.plot(method="streamplot", **args)
+        assert list(ref.ax.collections) == [ref.element.lines]
+        segments = ref.element.lines.get_segments()
+        segments_expected = expected.element.lines.get_segments()
+        assert len(segments) == len(segments_expected)
+        for segment, segment_expected in zip(segments, segments_expected, strict=True):
+            np.testing.assert_allclose(segment, segment_expected)
+        assert len(ref.ax.patches) == len(expected.ax.patches)
+
+
 @pytest.mark.skipif(not module_available("napari"), reason="requires `napari` module")
 @pytest.mark.interactive
 def test_interactive_vector_plotting(rng):
