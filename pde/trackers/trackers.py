@@ -406,7 +406,7 @@ class PlotTracker(TransformedTrackerBase):
             raise TypeError(msg)
 
         # determine whether to show the images interactively
-        self._write_images = self._save_movie or self.output_file
+        self._write_images = self.movie is not None or bool(self.output_file)
         if show is None:
             self.show = not self._write_images
         else:
