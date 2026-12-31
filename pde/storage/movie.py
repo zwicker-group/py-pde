@@ -317,7 +317,7 @@ class MovieStorage(StorageBase):
         """Initialize the storage for writing data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 An example of the data that will be written to extract the grid and the
                 data_shape
             info (dict):
@@ -626,7 +626,7 @@ class MovieStorage(StorageBase):
                 The index of the data to load
 
         Returns:
-            :class:`~pde.fields.FieldBase`:
+            :class:`~pde.fields.base.FieldBase`:
             The field class containing the grid and data
         """
         import av
@@ -707,7 +707,8 @@ class MovieStorage(StorageBase):
                 time.
 
         Returns:
-            :class:`StorageTracker`: The tracker that fills the current storage
+            :class:`~pde.storage.base.StorageTracker`:
+                The tracker that fills the current storage
 
         Example:
             The `transformation` argument allows storing additional fields:

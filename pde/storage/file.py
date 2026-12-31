@@ -361,7 +361,7 @@ class FileStorage(StorageBase):
         """Initialize the storage for writing data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 An example of the data that will be written to extract the grid and the
                 data_shape
             info (dict):

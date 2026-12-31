@@ -49,7 +49,7 @@ class FieldCollection(FieldBase):
     ):
         """
         Args:
-            fields (sequence or mapping of :class:`DataFieldBase`):
+            fields (sequence of :class:`~pde.fields.datafield_base.DataFieldBase`):
                 Sequence or mapping of the individual fields. If a mapping is used, the
                 keys set the names of the individual fields.
             label (str):
@@ -636,10 +636,10 @@ class FieldCollection(FieldBase):
             collection.
 
         Args:
-            *fields (`FieldCollection` or `DataFieldBase`):
-                A sequence of single fields or collection of fields that will be
-                appended to the fields in the current collection. The data of all fields
-                will be copied.
+            *fields (`~pde.fields.datafield_base.DataFieldBase`):
+                Sequence of single fields or a `~pde.fields.collection.FieldCollection`
+                that will be appended to the fields in the current collection. The data
+                of all fields will be copied.
             label (str):
                 Label of the new field collection. If omitted, the current label is used
 
@@ -792,8 +792,8 @@ class FieldCollection(FieldBase):
         Args:
             axes (list of int or str):
                 The names of the axes that are removed by the projection operation. The
-                valid names for a given grid are the ones in the :attr:`GridBase.axes`
-                attribute.
+                valid names for a given grid are the ones in the
+                :attr:`~pde.grids.base.GridBase.axes` attribute.
             label (str, optional):
                 Name of the returned collection. If omitted, the current label is used.
             **kwargs:
@@ -852,7 +852,7 @@ class FieldCollection(FieldBase):
                 Index of the field whose data is returned
             scalar (str or int):
                 The method for extracting scalars as described in
-                :meth:`DataFieldBase.to_scalar`.
+                :meth:`~pde.fields.datafield_base.DataFieldBase.to_scalar`.
             extract (str):
                 The method used for extracting the line data. See the docstring
                 of the grid method `get_line_data` to find supported values.
@@ -1102,7 +1102,7 @@ class FieldCollection(FieldBase):
                 Figure axes to be used for plotting.
             scalar (str):
                 Method used for extracting a scalar representation; see
-                :meth:`DataFieldBase.to_scalar`.
+                :meth:`~pde.fields.datafield_base.DataFieldBase.to_scalar`.
             extract (str):
                 Method used for extracting one-dimensional line data from the grid.
             ylabel (str):

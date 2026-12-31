@@ -194,7 +194,7 @@ class PDEBase(metaclass=ABCMeta):
                     return post_step_hook, 0.0  # hook function and initial value
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which the grid and other information can
                 be extracted
             backend (str):
@@ -248,7 +248,7 @@ class PDEBase(metaclass=ABCMeta):
         Args:
             rhs_implementation (callable):
                 The implementation of the numba variant that is to be checked.
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 The state for which the evolution rates should be compared
             t (float):
                 The associated time point
@@ -306,7 +306,7 @@ class PDEBase(metaclass=ABCMeta):
         defined by overwriting the method `make_pde_rhs_numba`.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which the grid and other information can
                 be extracted.
 
@@ -362,7 +362,7 @@ class PDEBase(metaclass=ABCMeta):
         """Returns backend that will be chosen automatically for this PDE.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which the grid and other information can
                 be extracted.
             backend (str):
@@ -410,7 +410,7 @@ class PDEBase(metaclass=ABCMeta):
         """Return a function for evaluating the right hand side of the PDE.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which the grid and other information can
                 be extracted.
             backend (str):
@@ -440,7 +440,7 @@ class PDEBase(metaclass=ABCMeta):
             the `jax` backend must deal with :class:`jax.Array` objects.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which the grid and other information can
                 be extracted.
             backend (str):
@@ -466,10 +466,10 @@ class PDEBase(metaclass=ABCMeta):
         """Solves the partial differential equation.
 
         The method constructs a suitable solver (:class:`~pde.solvers.base.SolverBase`)
-        and controller (:class:`~pde.controller.Controller`) to advance the state over
-        the temporal range specified by `t_range`. This method only exposes the most
-        common functions, so explicit construction of these classes might offer more
-        flexibility.
+        and controller (:class:`~pde.solvers.controller.Controller`) to advance the
+        state over the temporal range specified by `t_range`. This method only exposes
+        the most common functions, so explicit construction of these classes might offer
+        more flexibility.
 
         Args:
             state (:class:`~pde.fields.base.FieldBase`):
@@ -485,15 +485,14 @@ class PDEBase(metaclass=ABCMeta):
             dt (float):
                 Time step of the chosen stepping scheme. If `None`, the solver chooses
                 a default value when constructing the stepping function. If adaptive
-                stepping is enabled (e.g., supported by
-                :class:`~pde.solvers.EulerSolver`), `dt` sets the initial time step.
+                stepping is enabled, `dt` sets the initial time step.
             tracker:
                 Defines trackers that process the state of the simulation at specified
                 times. A tracker is either an instance of
                 :class:`~pde.trackers.base.TrackerBase` or a string identifying a
                 tracker (possible identifiers can be obtained by calling
-                :func:`~pde.trackers.registered_trackers`). Multiple trackers can be
-                specified as a list. The default value `auto` checks the state for
+                :func:`~pde.trackers.base.registered_trackers`). Multiple trackers can
+                be specified as a list. The default value `auto` checks the state for
                 consistency (tracker 'consistency') and displays a progress bar (tracker
                 'progress') when :mod:`tqdm` is installed. More general trackers are
                 defined in :mod:`~pde.trackers`, where all options are explained in
@@ -506,7 +505,7 @@ class PDEBase(metaclass=ABCMeta):
                 Specifies the persistent numerical strategy used for solving the
                 differential equation. This can either be a solver factory or a
                 descriptive name like 'explicit' or 'scipy'. The valid names are given
-                by :meth:`pde.solvers.registered_solvers`. Details of the solver
+                by :meth:`pde.solvers.base.registered_solvers`. Details of the solver
                 classes and additional features (like adaptive stepping) are explained
                 in :mod:`~pde.solvers`.
             ret_info (bool):
@@ -701,7 +700,7 @@ class SDEBase(PDEBase):
         """Make function that calculates noise variance.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which the grid and other information can
                 be extracted.
             backend (str):

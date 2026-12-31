@@ -442,14 +442,14 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
 
     @classmethod
     def get_class_by_rank(cls, rank: int) -> type[DataFieldBase]:
-        """Return a :class:`DataFieldBase` subclass describing a field with a given
-        rank.
+        """Return subclass describing a field with a given rank.
 
         Args:
             rank (int): The rank of the tensor field
 
         Returns:
-            The DataField class that corresponds to the rank
+            The :class:`~pde.fields.datafield_base.DataFieldBase` class that corresponds
+            to the rank.
         """
         for field_cls in cls._subclasses.values():
             if (
@@ -476,7 +476,8 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
                 Data values at the support points of the grid defining the field
 
         Returns:
-            :class:`DataFieldBase`: The instance created from the stored state
+            :class:`~pde.fields.datafield_base.DataFieldBase`: The instance created from
+            the stored state.
         """
         if "class" in attributes:
             class_name = attributes.pop("class")
@@ -505,7 +506,8 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
                 field is used.
 
         Returns:
-            :class:`DataFieldBase`: A copy of the current field instance.
+            :class:`~pde.fields.datafield_base.DataFieldBase`: A copy of the current
+            field instance.
         """
         if label is None:
             label = self.label
@@ -861,7 +863,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
             bc:
                 Boundary conditions applied to the field before applying the operator.
                 {ARG_BOUNDARIES_OPERATOR}
-            out (:class:`DataFieldBase`, optional):
+            out (:class:`~pde.fields.datafield_base.DataFieldBase`, optional):
                 Optional field to which the  result is written.
             label (str, optional):
                 Name of the returned field
@@ -873,8 +875,8 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
                 Additional arguments affecting how the operator behaves.
 
         Returns:
-            :class:`DataFieldBase`: Field data after applying the operator. This field
-            is identical to `out` if this argument was specified.
+            :class:`~pde.fields.datafield_base.DataFieldBase`: Field data after applying
+            the operator. This field is identical to `out` if `out` was specified.
         """
         from ..backends import get_backend
 
@@ -1006,7 +1008,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         Args:
             scalar (str):
                 Method used for extracting a scalar representation; see
-                :meth:`DataFieldBase.to_scalar`.
+                :meth:`~pde.fields.datafield_base.DataFieldBase.to_scalar`.
             extract (str):
                 Method used for extracting one-dimensional line data from the grid.
 
@@ -1033,7 +1035,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         Args:
             scalar (str):
                 Method used for extracting a scalar representation; see
-                :meth:`DataFieldBase.to_scalar`.
+                :meth:`~pde.fields.datafield_base.DataFieldBase.to_scalar`.
             transpose (bool):
                 Determines whether the transpose of the data should be returned.
             **kwargs:
@@ -1116,7 +1118,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
                 Figure axes to be used for plotting.
             scalar (str or int):
                 The method for extracting scalars as described in
-                :meth:`DataFieldBase.to_scalar`.
+                :meth:`~pde.fields.datafield_base.DataFieldBase.to_scalar`.
             extract (str):
                 The method used for extracting the line data.
             ylabel (str):
@@ -1199,7 +1201,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
                 Determines whether a colorbar is shown
             scalar (str or int):
                 The method for extracting scalars as described in
-                :meth:`DataFieldBase.to_scalar`.
+                :meth:`~pde.fields.datafield_base.DataFieldBase.to_scalar`.
             transpose (bool):
                 Determines whether the transpose of the data is plotted
             **kwargs:
@@ -1449,7 +1451,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
             * ``kind == "line"``:
 
               - `scalar`: Sets method for extracting scalars as described in
-                :meth:`DataFieldBase.to_scalar`.
+                :meth:`~pde.fields.datafield_base.DataFieldBase.to_scalar`.
               - `extract`: Method used for extracting the line data.
               - `ylabel`: Label of the y-axis.
               - `ylim`: Data limits of the y-axis.
@@ -1459,7 +1461,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
 
               - `colorbar`: Determines whether a colorbar is shown
               - `scalar`: Sets method for extracting scalars as described in
-                 :meth:`DataFieldBase.to_scalar`.
+                 :meth:`~pde.fields.datafield_base.DataFieldBase.to_scalar`.
               - `transpose` Determines whether the transpose of the data is plotted
               - Most remaining arguments are passed to :func:`matplotlib.pyplot.imshow`
 

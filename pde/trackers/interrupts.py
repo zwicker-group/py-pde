@@ -358,17 +358,19 @@ def parse_interrupt(data: InterruptData) -> InterruptsBase:
     """Create interrupt class from various data formats.
 
     Args:
-        data (str or number or :class:`InterruptsBase`):
-            Data determining the interrupt class. If this is a :class:`InterruptsBase`,
-            it is simply returned, numbers imply :class:`ConstantInterrupts`, a string
-            is generally parsed as a time for :class:`RealtimeInterrupts`, and lists are
-            interpreted as :class:`FixedInterrupts`. Instance of
-            :class:`GeometricInterrupts` can be constructed with the special string
-            :code:`"geometric(SCALE, FACTOR)"`, specifying the `scale` and `factor`
-            values directly as numbers.
+        data (str or number or :class:`~pde.trackers.interrupts.InterruptsBase`):
+            Data determining the interrupt class. If this is a
+            :class:`~pde.trackers.interrupts.InterruptsBase`, it is simply returned,
+            numbers imply :class:`~pde.trackers.interrupts.ConstantInterrupts`, a string
+            is generally parsed as a time for
+            :class:`~pde.trackers.interrupts.RealtimeInterrupts`, and lists are
+            interpreted as :class:`~pde.trackers.interrupts.FixedInterrupts`. Instance
+            of :class:`~pde.trackers.interrupts.GeometricInterrupts` can be constructed
+            with the special string :code:`"geometric(SCALE, FACTOR)"`, specifying the
+            `scale` and `factor` values directly as numbers.
 
     Returns:
-        :class:`InterruptsBase`: An instance that represents the interrupt
+        :class:`~pde.trackers.interrupts.InterruptsBase`: Interrupt instance
     """
     if isinstance(data, InterruptsBase):
         # is already the correct class

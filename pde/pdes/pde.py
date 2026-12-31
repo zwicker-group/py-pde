@@ -379,7 +379,7 @@ class PDE(SDEBase):
             ops (dict):
                 A dictionary of operators that can be used by this function. Note that
                 this dictionary might be modified in place.
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 The field describing the state of the PDE
             backend (:class:`~pde.backends.base.BackendBase`):
                 The backend used for numerical operations
@@ -473,7 +473,7 @@ class PDE(SDEBase):
             ops (dict):
                 A dictionary of operators that can be used by this function. Note that
                 this dictionary might be modified in place
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 The field describing the state of the PDE
             backend (:class:`~pde.backends.base.BackendBase`):
                 The backend used for numerical operations
@@ -552,7 +552,7 @@ class PDE(SDEBase):
             expr (:class:`~pde.tools.expressions.ScalarExpression`):
                 The expression determining the noise variance. Note that this expression
                 might be modified in place.
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 The field describing the state of the PDE
             backend (:class:`~pde.backends.base.BackendBase`):
                 The backend used for numerical operations
@@ -601,7 +601,7 @@ class PDE(SDEBase):
         state attributes change.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 The field describing the state of the PDE
             backend (:class:`~pde.backends.base.BackendBase`):
                 The backend used for numerical operations
@@ -735,13 +735,13 @@ class PDE(SDEBase):
         """Evaluate the right hand side of the PDE.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 The field describing the state of the PDE
             t (float):
                 The current time point
 
         Returns:
-            :class:`~pde.fields.FieldBase`:
+            :class:`~pde.fields.base.FieldBase`:
             Field describing the evolution rate of the PDE
         """
         cache = self._prepare_cache(state, backend=get_backend("numpy"))
@@ -772,7 +772,7 @@ class PDE(SDEBase):
         """Returns a function that is called after each step.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which the grid and other information can
                 be extracted
             backend (str):
@@ -999,7 +999,7 @@ class PDE(SDEBase):
         """Combine the functions of all fields of the state into a single function.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state defining the grid and data types
             funcs (sequence of callable):
                 The functions evaluating the quantity for each field of the state
@@ -1050,7 +1050,7 @@ class PDE(SDEBase):
         """Make function that calculates the noise variance.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which the grid and other information can
                 be extracted.
             backend (str):
@@ -1098,7 +1098,7 @@ class PDE(SDEBase):
         """Create a function evaluating the noise variance of the full state.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 The field describing the state of the PDE
             backend (:class:`~pde.backends.base.BackendBase`):
                 The backend used for numerical operations

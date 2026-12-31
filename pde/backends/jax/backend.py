@@ -358,7 +358,7 @@ class JaxBackend(BackendBase[jax.Array]):
         """Create a function to set the valid part of a full data array.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 The grid for which the data setter is created
             rank (int):
                 Rank of the data represented on the grid.
@@ -487,7 +487,7 @@ class JaxBackend(BackendBase[jax.Array]):
         """Return function that integrates discretized data over a grid.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the integrator is defined
 
         Returns:
@@ -527,7 +527,7 @@ class JaxBackend(BackendBase[jax.Array]):
             :meth:`make_operator` is probably the better choice.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
             operator (str):
                 Identifier for the operator. Some examples are 'laplace', 'gradient', or
@@ -582,7 +582,7 @@ class JaxBackend(BackendBase[jax.Array]):
         """Return a compiled function applying an operator with boundary conditions.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
             operator (str):
                 Identifier for the operator. Some examples are 'laplace', 'gradient', or
@@ -879,7 +879,7 @@ class JaxBackend(BackendBase[jax.Array]):
         Args:
             eq (:class:`~pde.pdes.base.PDEBase`):
                 The object describing the differential equation
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which information can be extracted
 
         Returns:

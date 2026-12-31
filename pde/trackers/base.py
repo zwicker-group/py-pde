@@ -75,7 +75,7 @@ class TrackerBase:
             **kwargs: Additional keyword arguments passed to the tracker constructor
 
         Returns:
-            :class:`TrackerBase`: An instance representing the tracker
+            :class:~pde.trackers.base.TrackerBase: An instance representing the tracker
         """
         if isinstance(data, TrackerBase):
             return data
@@ -97,7 +97,7 @@ class TrackerBase:
         :meth:`update` method, and maybe removed by the :meth:`finalize` method.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 An example of the data that will be analyzed by the tracker
             info (dict):
                 Extra information from the simulation
@@ -115,7 +115,7 @@ class TrackerBase:
         """Update the tracker with data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -135,7 +135,7 @@ class TrackerBase:
         """Finalize the tracker, supplying additional information.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -285,7 +285,7 @@ class TrackerCollection:
         """Initialize the tracker with information about the simulation.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 An example of the data that will be analyzed by the tracker
             info (dict):
                 Extra information from the simulation
@@ -310,7 +310,7 @@ class TrackerCollection:
         """Handle all trackers.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -352,7 +352,7 @@ class TrackerCollection:
         """Finalize the tracker, supplying additional information.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time

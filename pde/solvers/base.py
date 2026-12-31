@@ -1,7 +1,8 @@
 """Package that contains base classes for solvers.
 
-Beside the abstract base class :class:`SolverBase` defining the interfaces, we also
-provide :class:`AdaptiveSolverBase`, which contains methods for adaptive solvers.
+Beside the abstract base class :class:`~pde.solvers.base.SolverBase` defining the
+interfaces, we also provide :class:`~pde.solvers.base.AdaptiveSolverBase`, which
+contains methods for adaptive solvers.
 
 .. autosummary::
    :nosignatures:
@@ -199,7 +200,7 @@ class SolverBase:
         `False` or the PDE does not provide :meth:`PDEBase.make_post_step_hook`.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which the grid and other information can
                 be extracted.
 
@@ -286,7 +287,7 @@ class SolverBase:
         """Select backend automatically based on implemented PDE.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which the grid and other information can
                 be extracted.
             use_mpi (bool):

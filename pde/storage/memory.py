@@ -82,7 +82,7 @@ class MemoryStorage(StorageBase):
         Args:
             times (:class:`~numpy.ndarray`):
                 Sequence of times for which data is known
-            fields (list of :class:`~pde.fields.FieldBase`):
+            fields (list of :class:`~pde.fields.base.FieldBase`):
                 The fields at all given time points
             info (dict):
                 Supplies extra information that is stored in the storage
@@ -174,7 +174,7 @@ class MemoryStorage(StorageBase):
         """Initialize the storage for writing data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 An instance of the field class store data for a single time point.
             info (dict):
                 Supplies extra information that is stored in the storage
@@ -233,13 +233,13 @@ def get_memory_storage(field: FieldBase, info: InfoDict | None = None):
             # use storage thereafter
 
     Args:
-        field (:class:`~pde.fields.FieldBase`):
+        field (:class:`~pde.fields.base.FieldBase`):
             An instance of the field class store data for a single time point.
         info (dict):
             Supplies extra information that is stored in the storage
 
     Yields:
-        :class:`MemoryStorage`
+        :class:`~pde.storage.memory.MemoryStorage`: The requested storage
     """
     storage = MemoryStorage()
     storage.start_writing(field, info)

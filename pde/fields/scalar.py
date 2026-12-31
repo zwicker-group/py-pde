@@ -281,7 +281,7 @@ class ScalarField(DataFieldBase):
             axes (list of int or str):
                 The indices or names of the axes that are removed by the projection
                 operation. The valid names for a given grid are the ones in the
-                :attr:`GridBase.axes` attribute.
+                :attr:`~pde.grids.base.GridBase.axes` attribute.
             method (str):
                 The projection method. Supported values are:
 

@@ -229,7 +229,7 @@ class NumbaMPIBackend(NumbaBackend):
         same value representing the global integral.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the integrator is defined
 
         Returns:

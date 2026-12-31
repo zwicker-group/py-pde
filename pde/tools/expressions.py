@@ -943,8 +943,8 @@ def evaluate(
             Name of the field that is returned.
 
     Returns:
-        :class:`pde.fields.base.DataFieldBase`: The resulting field. The rank of the
-        returned field (and thus the precise class) is determined automatically.
+        :class:`pde.fields.datafield_base.DataFieldBase`: The resulting field. The rank
+        of the returned field (and thus the precise class) is determined automatically.
     """
     from sympy.core.function import AppliedUndef
 

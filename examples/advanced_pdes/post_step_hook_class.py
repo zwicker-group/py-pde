@@ -2,8 +2,8 @@
 Post-step hook function in a custom class
 =========================================
 
-The hook function created by :meth:`~pde.pdes.PDEBase.make_post_step_hook` is called
-after each time step. The function can modify the state, keep track of additional
+The hook function created by :meth:`~pde.pdes.base.PDEBase.make_post_step_hook` is
+called after each time step. The function can modify the state, keep track of additional
 information, and abort the simulation.
 """
 

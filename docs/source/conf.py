@@ -14,9 +14,8 @@ sys.path.insert(0, os.path.abspath("../sphinx_ext/"))  # noqa: PTH100
 
 from datetime import UTC, datetime
 
-from run_autodoc import main, skip_external_inherited_members
-
 from create_requirements import MAX_PYTHON_VERSION, MIN_PYTHON_VERSION
+from run_autodoc import main, skip_external_inherited_members
 
 import pde
 
@@ -67,6 +66,8 @@ autodoc_default_options = {
     "inherited-members": True,
     "undoc-members": False,
 }
+autodoc_typehints = "description"
+autodoc_typehints_format = "short"
 
 templates_path = ["_templates"]
 source_suffix = ".rst"
@@ -221,6 +222,10 @@ epub_title = project
 # A list of files that should not be packed into the epub file.
 epub_exclude_files = ["search.html"]
 
+
+# -- Options for linkcheck ---------------------------------------------------
+
+linkcheck_allow_unauthorized = True
 
 # -- Extension configuration -------------------------------------------------
 

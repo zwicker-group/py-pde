@@ -129,7 +129,7 @@ class GridBase(metaclass=ABCMeta):
 
     # properties that are defined in subclasses
     c: CoordinatesBase
-    """:class:`~pde.grids.coordinates.CoordinatesBase`: Coordinates of the grid."""
+    """:class:`~pde.grids.coordinates.base.CoordinatesBase`: Coordinates of the grid."""
     axes: list[str]
     """list: Names of all axes that are described by the grid"""
     axes_symmetric: list[str] = []
@@ -199,7 +199,7 @@ class GridBase(metaclass=ABCMeta):
                 string, it is decoded as JSON, which should yield a `dict`.
 
         Returns:
-            :class:`GridBase`: Grid re-created from the state
+            :class:`~pde.grids.base.GridBase`: Grid re-created from the state
         """
         # decode the json data
         if isinstance(state, str):
@@ -1293,7 +1293,7 @@ class GridBase(metaclass=ABCMeta):
                 Indices indicating the axes that are retained in the subgrid
 
         Returns:
-            :class:`GridBase`: The subgrid
+            :class:`~pde.grids.base.GridBase`: The subgrid
         """
         msg = f"Slicing is not implemented for class {self.__class__.__name__}"
         raise NotImplementedError(msg)

@@ -111,7 +111,7 @@ class NumbaBackend(NumpyBackend):
         """Returns all operators defined for a backend.
 
         Args:
-            grid_id (:class:`~pde.grid.base.GridBase` or its type):
+            grid_id (:class:`~pde.grids.base.GridBase` or its type):
                 Grid for which the operator need to be returned
         """
         operators = super().get_registered_operators(grid_id)
@@ -133,7 +133,7 @@ class NumbaBackend(NumpyBackend):
         """Return the operator defined for this backend.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
             operator (str):
                 Identifier for the operator. Some examples are 'laplace', 'gradient', or
@@ -405,7 +405,7 @@ class NumbaBackend(NumpyBackend):
 
         Returns:
             callable: Function setting the ghost cells of full data with signature
-            ``(data_full: NumericArray, args: NamedTuple = None)`. Additional
+            ``(data_full: NumericArray, args: NamedTuple = None)``. Additional
             information can be set via `args` (e.g., the time `t` during solving a PDE).
         """
         if isinstance(bcs, BoundariesList):
@@ -474,7 +474,7 @@ class NumbaBackend(NumpyBackend):
             normalizes both styles to the public signature above.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
             operator (str):
                 Identifier for the operator. Some examples are 'laplace', 'gradient', or
@@ -555,7 +555,7 @@ class NumbaBackend(NumpyBackend):
         """Return a compiled function applying an operator with boundary conditions.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
             operator (str):
                 Identifier for the operator. Some examples are 'laplace', 'gradient', or
@@ -714,7 +714,7 @@ class NumbaBackend(NumpyBackend):
         same value representing the global integral.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the integrator is defined
 
         Returns:
@@ -783,7 +783,7 @@ class NumbaBackend(NumpyBackend):
         same value representing the global integral.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the integrator is defined
 
         Returns:
@@ -1145,7 +1145,7 @@ class NumbaBackend(NumpyBackend):
         """Return a compiled function to insert values at interpolated positions.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the integrator is defined
             with_ghost_cells (bool):
                 Flag indicating that the interpolator should work on the full data array
@@ -1315,7 +1315,7 @@ class NumbaBackend(NumpyBackend):
         Args:
             eq (:class:`~pde.pdes.base.PDEBase`):
                 The object describing the differential equation
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which information can be extracted
 
         Returns:
