@@ -148,6 +148,32 @@ def test_storage_truncation(tmp_path, rng):
         assert not store.has_collection
 
 
+@pytest.mark.parametrize("storage", ["memory", "file"])
+def test_storage_truncation_incompatible_data(storage, tmp_path):
+    """Test truncating a storage when the new data has a different shape and type."""
+    if storage == "file":
+        pytest.importorskip("h5py")
+        store = FileStorage(tmp_path / "test.hdf5", write_mode="truncate")
+    else:
+        store = MemoryStorage(write_mode="truncate")
+
+    fields = [
+        ScalarField(UnitGrid([4]), 1),
+        ScalarField(UnitGrid([8]), 1j),
+        FieldCollection([ScalarField(UnitGrid([3]), 1), ScalarField(UnitGrid([3]), 2)]),
+    ]
+    for field in fields:
+        store.start_writing(field)
+        store.append(field, 0)
+        store.append(field, 1)
+        store.end_writing()
+
+        assert len(store) == 2
+        assert store.dtype == field.dtype
+        assert store.grid == field.grid
+        assert store[1] == field
+
+
 @pytest.mark.parametrize(("atol", "can_clear", "storage_class"), STORAGE_CLASSES_ALL)
 def test_storing_extract_range(atol, can_clear, storage_factory):
     """Test methods specific to FieldCollections in memory storage."""
