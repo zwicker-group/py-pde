@@ -4,6 +4,7 @@
 
 import os
 import pickle
+from unittest import mock
 
 import numpy as np
 import pytest
@@ -63,6 +64,27 @@ def test_plot_movie_tracker(tmp_path, rng):
     eq.solve(state, t_range=0.5, dt=0.005, tracker=tracker, backend="numpy")
 
     assert output_file.stat().st_size > 0
+
+
+@pytest.mark.skipif(not Movie.is_available(), reason="no ffmpeg")
+def test_plot_tracker_movie_instance(tmp_path):
+    """Test whether plots are hidden when they are written to a movie instance."""
+    output_file = tmp_path / "movie.mp4"
+    with Movie(output_file) as movie:
+        assert not trackers.PlotTracker(movie=movie).show
+        assert trackers.PlotTracker(movie=movie, show=True).show
+
+        # all frames need to be written, independent of the frame rate for the display
+        tracker = trackers.PlotTracker(movie=movie, interrupts=0.1, max_fps=1e-3)
+        with mock.patch.object(movie, "add_figure") as add_figure:
+            DiffusionPDE().solve(
+                ScalarField(UnitGrid([4, 4])),
+                t_range=0.5,
+                dt=0.005,
+                tracker=tracker,
+                backend="numpy",
+            )
+        assert add_figure.call_count == 6
 
 
 def test_simple_progress():
