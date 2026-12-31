@@ -426,6 +426,18 @@ class MovieStorage(StorageBase):
         assert self._format is not None
         assert self._encoder_pixel_format is not None
 
+        if self.info["num_frames"] == 0:
+            # The metadata is written with the first frame, so we can still correct the
+            # start time, e.g., for simulations that do not start at `t=0`
+            t_start = self.info.get("t_start")
+            if t_start is None or time > t_start:
+                self.info["t_start"] = float(time)
+                # `self.info` might by now contain items that cannot be serialized, like
+                # the statistics of an adaptive solver, so we only change this one value
+                metadata = json.loads(self._container.metadata["comment"])
+                metadata["t_start"] = self.info["t_start"]
+                self._container.metadata["comment"] = json.dumps(metadata)
+
         if self._times_file:
             # write exact time to file
             self._times_file.write(f"{time}\n")
@@ -530,7 +542,7 @@ class MovieStorage(StorageBase):
         if "video_format" not in self.info:
             self._read_metadata()
 
-        if self.info.get("write_times", False):
+        if self.write_times or self.info.get("write_times", False):
             # video announces that timestamps have been written to file
             try:
                 times = np.loadtxt(self._filename_times, ndmin=1)
@@ -730,7 +742,8 @@ class MovieStorage(StorageBase):
         """
         interrupts = parse_interrupt(interrupts)
 
-        if not (self.write_times or isinstance(interrupts, ConstantInterrupts)):
+        # subclasses of `ConstantInterrupts` do not necessarily have a constant interval
+        if not (self.write_times or type(interrupts) is ConstantInterrupts):
             self._logger.warning(
                 "Use `write_times=True` to write times for complex interrupts"
             )
