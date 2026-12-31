@@ -324,3 +324,11 @@ def test_dispersion_relation_complex():
     )
     q2 = sp.Symbol("q2")
     assert result(q2).equals(2 - q2 / 2 - q2**2 * sp.parse_expr("2**-(1/4)"))
+
+
+@pytest.mark.parametrize("name", ["u", "I", "S", "N", "E", "beta"])
+def test_dispersion_variable_names(name):
+    """Test variables that share their name with an object defined by sympy."""
+    expression = f"laplace({name}) - 2 * {name}"
+    assert dispersion_relation_scalar(expression, {name: 0})(3) == -5
+    assert dispersion_matrix([expression], {name: 0})(3) == sp.Matrix([[-5]])

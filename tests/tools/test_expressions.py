@@ -631,3 +631,11 @@ def test_expression_signature_consts():
     e = ScalarExpression("a * c", signature=["a", "b"], consts={"c": np.arange(3)})
     np.testing.assert_allclose(e(1, 2), np.arange(3))
     np.testing.assert_allclose(e.differentiate("a")(6, 7), np.arange(3))
+
+
+@pytest.mark.parametrize("name", ["u", "I", "S", "N", "E", "beta"])
+def test_evaluate_func_field_names(name):
+    """Test fields that share their name with an object defined by sympy."""
+    field = ScalarField.from_expression(UnitGrid([3]), "x")
+    result = evaluate(f"{name} + laplace({name})", {name: field}, bc="derivative")
+    np.testing.assert_allclose(result.data, (field + field.laplace("derivative")).data)
