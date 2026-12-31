@@ -770,6 +770,22 @@ def test_jacobian_spectral():
     assert jac[1, 1].equals(sp.parse_expr("-2*q**2"))
 
 
+def test_jacobian_spectral_state_order():
+    """Test that the order of the fields in `state_hom` does not matter."""
+    eq = PDE({"a": "2 * laplace(a) + 3 * b", "b": "laplace(b) + a"})
+    expected = np.array([[-2, 3], [1, -1]])
+    for state_hom in [[0, 0], {"a": 0, "b": 0}, {"b": 0, "a": 0}]:
+        jac = eq._jacobian_spectral(state_hom=state_hom, ret_type="numpy")
+        np.testing.assert_allclose(jac(1), expected)
+
+
+def test_jacobian_spectral_consts():
+    """Test jacobian_spectral method for equations with constants."""
+    eq = PDE({"a": "k * laplace(a) - a"}, consts={"k": 2})
+    jac = eq._jacobian_spectral(state_hom=0, ret_type="numpy")
+    np.testing.assert_allclose(jac(3), [[-7]])
+
+
 def test_jacobian_spectral_bad_input():
     """Test jacobian_spectral method with bad input."""
     with pytest.raises(TypeError):
@@ -782,6 +798,8 @@ def test_jacobian_spectral_bad_input():
         PDE({"a": "a"})._jacobian_spectral(state_hom=0.1)
     with pytest.raises(ValueError):
         PDE({"a": "b"}, consts={"b": 1})._jacobian_spectral(state_hom=0)
+    with pytest.raises(ValueError):
+        PDE({"a": "a"})._jacobian_spectral(state_hom={"b": 0})
 
 
 def test_dispersion_relation():
