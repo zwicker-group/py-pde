@@ -172,30 +172,6 @@ class SolverBase:
             self._backend = get_backend(self._backend)
         return self._backend
 
-    def _make_error_synchronizer(
-        self, backend: str | BackendBase = "numpy", *, operator: int | str = "MAX"
-    ) -> Callable[[float], float]:
-        """Return function that synchronizes errors between multiple processes.
-
-        Args:
-            backend (str):
-                The backend to use for making the synchronizer
-            operator (str or int):
-                The MPI operator to use for synchronization (e.g., "MAX", "SUM")
-
-        Returns:
-            Function that can be used to synchronize errors across nodes
-        """
-        # deprecated on 2025-12-07
-        warnings.warn(
-            "`_make_error_synchronizer` is deprecated. Use `make_mpi_synchronizer` "
-            "from an appropriate backend instead.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-
-        return self.backend.make_mpi_synchronizer(operator=operator)
-
     def _make_post_step_hook(self, state: TField) -> StepperHook:
         """Create a function that calls the post-step hook of the PDE.
 

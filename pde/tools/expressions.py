@@ -21,7 +21,6 @@ import copy
 import logging
 import numbers
 import re
-import warnings
 from abc import ABCMeta, abstractmethod
 from functools import reduce
 from typing import TYPE_CHECKING, Any, Union
@@ -414,37 +413,6 @@ class ExpressionBase(metaclass=ABCMeta):
             self, single_arg=single_arg, user_funcs=user_funcs
         )
 
-    def _get_function(
-        self,
-        single_arg: bool = False,
-        user_funcs: dict[str, Callable] | None = None,
-        prepare_compilation: bool = False,
-    ) -> Callable[..., NumberOrArray]:
-        """Return function evaluating expression.
-
-        Args:
-            single_arg (bool):
-                Determines whether the returned function accepts all variables
-                in a single argument as an array or whether all variables need
-                to be supplied separately
-            user_funcs (dict):
-                Additional functions that can be used in the expression
-            prepare_compilation (bool):
-                Determines whether user functions compiled with numba
-
-        Returns:
-            function: the function
-        """
-        # deprecated since 2025-12-06
-        warnings.warn(
-            "`_get_function` is deprecated. Use `get_function` instead.", stacklevel=2
-        )
-        if prepare_compilation:
-            return self.get_function(
-                "numba", single_arg=single_arg, user_funcs=user_funcs
-            )
-        return self.get_function("numpy", single_arg=single_arg, user_funcs=user_funcs)
-
     @cached_method()
     def _get_function_cached(self) -> Callable[..., NumberOrArray]:
         """Return a cached version of the function evaluating expression."""
@@ -458,24 +426,6 @@ class ExpressionBase(metaclass=ABCMeta):
             **kwargs: Keyword arguments passed to the expression
         """
         return self._get_function_cached()(*args, **kwargs)
-
-    @cached_method()
-    def get_compiled(self, single_arg: bool = False) -> Callable[..., NumberOrArray]:
-        """Return numba function evaluating expression.
-
-        Args:
-            single_arg (bool):
-                Determines whether the function takes all variables in a single argument
-                as an array or whether all variables need to be supplied separately.
-
-        Returns:
-            function: the compiled function
-        """
-        # deprecated since 2025-12-06
-        warnings.warn(
-            "`get_compiled` is deprecated. Use `get_function` instead.", stacklevel=2
-        )
-        return self.get_function("numba", single_arg=single_arg)
 
 
 class ScalarExpression(ExpressionBase):
@@ -866,27 +816,6 @@ class TensorExpression(ExpressionBase):
         return TensorExpression(
             derivatives, self.vars, user_funcs=self.user_funcs, consts=self.consts
         )
-
-    def get_compiled_array(
-        self, single_arg: bool = True
-    ) -> Callable[[NumericArray, NumericArray | None], NumericArray]:
-        """Compile the tensor expression such that a numpy array is returned.
-
-        Args:
-            single_arg (bool):
-                Whether the compiled function expects all arguments as a single array
-                or whether they are supplied individually.
-        """
-        from ..backends.numba import numba_backend
-
-        # deprecated since 2025-12-06
-        warnings.warn(
-            "`get_compiled_array` is deprecated. Use `_make_expression_array` of the "
-            "respective backend instead.",
-            stacklevel=2,
-        )
-
-        return numba_backend._make_expression_array(self, single_arg=single_arg)
 
 
 @fill_in_docstring
