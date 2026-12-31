@@ -1048,6 +1048,10 @@ class FieldCollection(FieldBase):
         # store parameters of the plot that are necessary for updating
         parameters = {
             "kind": "merged_image",
+            "colors": colors,
+            "projection": projection,
+            "background_color": background_color,
+            "inverse_projection": inverse_projection,
             "transpose": transpose,
             "vmin": vmin,
             "vmax": vmax,

@@ -643,3 +643,19 @@ def test_plot_symmetric(args, rng):
     cbar = ref.ax.images[0].colorbar
     assert cbar.vmax != pytest.approx(cbar_max)  # colors have changed
     assert cbar.vmin == pytest.approx(-cbar.vmax)  # colors are symmetric
+
+    # update plot with data that is mostly negative
+    field = ScalarField.random_uniform(grid, -5, 1, rng=rng)
+    field._update_image_plot(ref)
+    data_max = np.abs(field.data).max()
+    assert ref.element.get_clim() == pytest.approx((-data_max, data_max))
+
+
+@pytest.mark.parametrize("performance_goal", ["speed", "quality"])
+def test_image_plot_update_performance_goal(performance_goal, rng):
+    """Test that updating an image plot respects the argument `performance_goal`."""
+    field = ScalarField.random_uniform(PolarSymGrid(4, 8), rng=rng)
+    ref = field.plot(kind="image", performance_goal=performance_goal)
+    image = np.array(ref.element.get_array())
+    field._update_plot(ref)
+    np.testing.assert_allclose(ref.element.get_array(), image)
