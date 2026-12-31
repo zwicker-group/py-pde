@@ -48,7 +48,7 @@ class RuntimeTacker(TrackerBase):
         """Update tracker with new data
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time

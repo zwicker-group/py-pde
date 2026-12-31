@@ -72,8 +72,8 @@ class Controller:
                 times. A tracker is either an instance of
                 :class:`~pde.trackers.base.TrackerBase` or a string identifying a
                 tracker (possible identifiers can be obtained by calling
-                :func:`~pde.trackers.registered_trackers`). Multiple trackers can be
-                specified as a list. The default value `auto` checks the state for
+                :func:`~pde.trackers.base.registered_trackers`). Multiple trackers can
+                be specified as a list. The default value `auto` checks the state for
                 consistency (tracker 'consistency') and displays a progress bar (tracker
                 'progress') when :mod:`tqdm` is installed. More general trackers are
                 defined in :mod:`~pde.trackers`, where all options are explained in

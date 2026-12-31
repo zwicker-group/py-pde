@@ -208,7 +208,7 @@ class NumpyBackend(BackendBase[NumericArray]):
             normalizes both styles to the public signature above.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
             operator (str):
                 Identifier for the operator. Some examples are 'laplace', 'gradient', or
@@ -263,7 +263,7 @@ class NumpyBackend(BackendBase[NumericArray]):
         """Return a compiled function applying an operator with boundary conditions.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
             operator (str):
                 Identifier for the operator. Some examples are 'laplace', 'gradient', or
@@ -343,7 +343,7 @@ class NumpyBackend(BackendBase[NumericArray]):
         same value representing the global integral.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
 
         Returns:
@@ -449,7 +449,7 @@ class NumpyBackend(BackendBase[NumericArray]):
         Args:
             eq (:class:`~pde.pdes.base.PDEBase`):
                 The object describing the differential equation
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which information can be extracted
 
         Returns:

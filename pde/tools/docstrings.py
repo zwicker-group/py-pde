@@ -39,7 +39,7 @@ DOCSTRING_REPLACEMENTS = {
         `{'derivative': DERIV}`) are supported. Note that the special value
         'auto_periodic_neumann' imposes periodic boundary conditions for periodic axis
         and a vanishing derivative otherwise. More information can be found in the
-        :ref:`boundaries documentation <documentation-boundaries>`.
+        :ref:`boundaries documentation <boundaryconditions>`.
         """,
     "ARG_TRACKER_INTERRUPT": """
         Determines when the tracker interrupts the simulation. A single numbers

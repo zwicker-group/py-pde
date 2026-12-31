@@ -157,7 +157,7 @@ class RungeKuttaLegendreSolver(AdaptiveSolverBase):
         def single_step(state_data: TNativeArray, t: float) -> TNativeArray:
             """Perform a single step."""
             diff, _ = increment(state_data, t, dt)
-            return state_data + diff  # type: ignore
+            return state_data + diff
 
         self._logger.info(
             "Initialize Runge-Kutta-Legendre single-step update with dt=%g", dt

@@ -214,7 +214,7 @@ class FieldBase(metaclass=ABCMeta):
                 Data values at the support points of the grid defining the field
 
         Returns:
-            :class:`FieldBase`: The field created from the state
+            :class:`~pde.fields.base.FieldBase`: The field created from the state
         """
         # base class was chosen => select correct class from attributes
         class_name = attributes.pop("class")
@@ -230,7 +230,7 @@ class FieldBase(metaclass=ABCMeta):
     def from_file(cls, filename: str) -> FieldBase:
         """Create field from data stored in a file.
 
-        Field can be written to a file using :meth:`FieldBase.to_file`.
+        Field can be written to a file using :meth:`~pde.fields.base.FieldBase.to_file`.
 
         Example:
             Write a field to a file and then read it back:
@@ -247,7 +247,7 @@ class FieldBase(metaclass=ABCMeta):
                 Path to the file being read
 
         Returns:
-            :class:`FieldBase`: The field with the appropriate sub-class
+            :class:`~pde.fields.base.FieldBase`: The field with appropriate sub-class
         """
         import h5py
 
@@ -272,7 +272,7 @@ class FieldBase(metaclass=ABCMeta):
             else:
                 msg = (
                     "Multiple data fields were found in the file but no "
-                    "`FieldCollection` is expected."
+                    "`~pde.fields.collection.FieldCollection` is expected."
                 )
                 raise RuntimeError(msg)
         return obj
@@ -293,7 +293,7 @@ class FieldBase(metaclass=ABCMeta):
 
     @property
     def grid(self) -> GridBase:
-        """:class:`~pde.grids.base,GridBase`: The grid on which the field is defined."""
+        """:class:`~pde.grids.base.GridBase`: The grid on which the field is defined."""
         return self._grid
 
     def to_file(self, filename: str, **kwargs) -> None:
@@ -303,7 +303,8 @@ class FieldBase(metaclass=ABCMeta):
         in `.h5` or `.hdf`, the Hierarchical Data Format is used. The other supported
         format are images, where only the most typical formats are supported.
 
-        To load the field back from the file, you may use :meth:`FieldBase.from_file`.
+        To load the field back from the file, you may use
+        :meth:`~pde.fields.base.FieldBase.from_file`.
 
         Example:
             Write a field to a file and then read it back:
@@ -373,7 +374,7 @@ class FieldBase(metaclass=ABCMeta):
                 `data` automatically or the dtype of the current field is used.
 
         Returns:
-            :class:`DataFieldBase`: A copy of the current field
+            :class:`~pde.fields.datafield_base.DataFieldBase`: Copy of current field
         """
 
     def assert_field_compatible(
@@ -471,32 +472,32 @@ class FieldBase(metaclass=ABCMeta):
                 A function calculating the result
 
         Returns:
-            :class:`FieldBase`: An field that contains the result of the operation.
+            :class:`~pde.fields.base.FieldBase`: Field containing result of operation.
         """
         return self.__class__(grid=self.grid, data=op(self.data), label=self.label)
 
     @property
     def real(self) -> Self:
-        """:class:`FieldBase`: Real part of the field."""
+        """:class:`~pde.fields.base.FieldBase`: Real part of the field."""
         return self._unary_operation(np.real)
 
     @property
     def imag(self) -> Self:
-        """:class:`FieldBase`: Imaginary part of the field."""
+        """:class:`~pde.fields.base.FieldBase`: Imaginary part of the field."""
         return self._unary_operation(np.imag)
 
     def conjugate(self) -> Self:
         """Returns complex conjugate of the field.
 
         Returns:
-            :class:`FieldBase`: the complex conjugated field
+            :class:`~pde.fields.base.FieldBase`: the complex conjugated field
         """
         return self._unary_operation(np.conjugate)
 
     def __neg__(self):
         """Return the negative of the current field.
 
-        :class:`FieldBase`: The negative of the current field
+        :class:`~pde.fields.base.FieldBase`: The negative of the current field
         """
         return self._unary_operation(np.negative)
 
@@ -514,8 +515,8 @@ class FieldBase(metaclass=ABCMeta):
                 Flag determining whether the second operator must be a scalar
 
         Returns:
-            :class:`FieldBase`: An field that contains the result of the operation. If
-            `scalar_second == True`, the type of FieldBase is the same as `self`
+            :class:`~pde.fields.base.FieldBase`: Field containing result of operation.
+            If `scalar_second == True`, the type of FieldBase is the same as `self`
         """
         # determine the dtype of the output
 
@@ -568,7 +569,7 @@ class FieldBase(metaclass=ABCMeta):
                 Flag determining whether the second operator must be a scalar.
 
         Returns:
-            :class:`FieldBase`: The field `self` with updated data
+            :class:`~pde.fields.base.FieldBase`: The field `self` with updated data
         """
         if isinstance(other, FieldBase):
             # right operator is a field
@@ -680,7 +681,7 @@ class FieldBase(metaclass=ABCMeta):
                 that can be parsed using sympy (:func:`~pde.tools.expressions.evaluate`
                 is used in this case). The local field values can be accessed using the
                 field labels for a field collection and via the variable `c` otherwise.
-            out (:class:`DataFieldBase`, optional):
+            out (:class:`~pde.fields.datafield_base.DataFieldBase`, optional):
                 Optional field into which the data is written
             label (str, optional):
                 Name of the returned field
@@ -689,7 +690,8 @@ class FieldBase(metaclass=ABCMeta):
                 Only used when `func` is a string.
 
         Returns:
-            :class:`DataFieldBase`: Field with new data. Identical to `out` if given.
+            :class:`~pde.fields.datafield_base.DataFieldBase`: Field with new data.
+            Identical to `out` if given.
         """
         from .datafield_base import DataFieldBase  # avoid circular import
 
@@ -745,7 +747,7 @@ class FieldBase(metaclass=ABCMeta):
             raise TypeError(msg)
 
         if not isinstance(out, FieldBase):
-            msg = "`out` must be of type `FieldBase`"
+            msg = "`out` must be of type `~pde.fields.base.FieldBase`"
             raise TypeError(msg)
         if label:
             out.label = label
@@ -760,7 +762,7 @@ class FieldBase(metaclass=ABCMeta):
         Args:
             scalar (str or int):
                 The method for extracting scalars as described in
-                :meth:`DataFieldBase.to_scalar`.
+                :meth:`~pde.fields.datafield_base.DataFieldBase.to_scalar`.
             extract (str):
                 The method used for extracting the line data. See the docstring
                 of the grid method `get_line_data` to find supported values.
@@ -828,8 +830,8 @@ class FieldBase(metaclass=ABCMeta):
                 decomposition by minimizing communication between nodes.
 
         Returns:
-            :class:`FieldBase`: The part of the field that corresponds to the subgrid
-            associated with the current MPI node.
+            :class:`~pde.fields.base.FieldBase`: The part of the field that corresponds
+            to the subgrid associated with the current MPI node.
         """
         from ..grids._mesh import GridMesh
         from ..tools import mpi

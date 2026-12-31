@@ -1,6 +1,6 @@
 r"""This package contains classes for handling the boundary conditions of fields.
 
-.. _documentation-boundaries:
+.. _boundaryconditions:
 
 Boundary conditions
 ^^^^^^^^^^^^^^^^^^^

@@ -281,7 +281,7 @@ class BackendBase[TNativeArray]:
                 def make_operator(grid: GridBase): ...
 
         Args:
-            grid_cls (:class:`~pde.grid.base.GridBase`):
+            grid_cls (:class:`~pde.grids.base.GridBase`):
                 Grid class for which the operator is defined
             name (str):
                 The name of the operator to register
@@ -321,7 +321,7 @@ class BackendBase[TNativeArray]:
         """Returns all operators defined for a grid.
 
         Args:
-            grid_id (:class:`~pde.grid.base.GridBase` or its type):
+            grid_id (:class:`~pde.grids.base.GridBase` or its type):
                 Grid or grid class for which the operators need to be returned
         """
         # determine all classes that are relevant to the grid
@@ -344,7 +344,7 @@ class BackendBase[TNativeArray]:
         """Return an operator for a particular grid.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
             operator (str):
                 Identifier for the operator. Some examples are 'laplace', 'gradient', or
@@ -380,7 +380,7 @@ class BackendBase[TNativeArray]:
         """Create a function to set the valid part of a full data array.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the data setter is defined
             rank (int):
                 Rank of the data represented on the grid
@@ -435,7 +435,7 @@ class BackendBase[TNativeArray]:
         """Create a function to set the valid part of a full data array.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the data setter is defined
             rank (int):
                 Rank of the data represented on the grid
@@ -470,7 +470,7 @@ class BackendBase[TNativeArray]:
         receives the same value representing the global integral.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
 
         Returns:
@@ -506,7 +506,7 @@ class BackendBase[TNativeArray]:
             must thus normalizes both styles to the public signature above.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
             operator (str):
                 Identifier for the operator. Some examples are 'laplace', 'gradient', or
@@ -536,7 +536,7 @@ class BackendBase[TNativeArray]:
         """Return a compiled function applying an operator with boundary conditions.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
             operator (str):
                 Identifier for the operator. Some examples are 'laplace', 'gradient', or
@@ -651,7 +651,7 @@ class BackendBase[TNativeArray]:
         Args:
             eq (:class:`~pde.pdes.base.PDEBase`):
                 The object describing the differential equation
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which information can be extracted
 
         Returns:

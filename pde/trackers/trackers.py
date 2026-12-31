@@ -106,7 +106,7 @@ class CallbackTracker(TrackerBase):
         """Update tracker with new data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -159,7 +159,7 @@ class ProgressTracker(TrackerBase):
         """Initialize the tracker with information about the simulation.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 An example of the data that will be analyzed by the tracker
             info (dict):
                 Extra information from the simulation
@@ -187,7 +187,7 @@ class ProgressTracker(TrackerBase):
         """Update tracker with new data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -206,7 +206,7 @@ class ProgressTracker(TrackerBase):
         """Finalize the tracker, supplying additional information.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -269,7 +269,7 @@ class PrintTracker(TrackerBase):
         """Update tracker with new data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -416,7 +416,7 @@ class PlotTracker(TransformedTrackerBase):
         """Initialize the tracker with information about the simulation.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example of the data that will be analyzed by the tracker
             info (dict):
                 Extra information from the simulation
@@ -458,7 +458,7 @@ class PlotTracker(TransformedTrackerBase):
         """Update tracker with new data.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -506,7 +506,7 @@ class PlotTracker(TransformedTrackerBase):
         """Finalize the tracker, supplying additional information.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -625,7 +625,7 @@ class DataTracker(CallbackTracker):
                 The function to call periodically. The function signature
                 should be `(state)` or `(state, time)`, where `state` contains
                 the current state as an instance of
-                :class:`~pde.fields.FieldBase` and `time` is a
+                :class:`~pde.fields.base.FieldBase` and `time` is a
                 float value indicating the current time. Note that only a view
                 of the state is supplied, implying that a copy needs to be made
                 if the data should be stored.
@@ -650,7 +650,7 @@ class DataTracker(CallbackTracker):
         """Update tracker with new data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -667,7 +667,7 @@ class DataTracker(CallbackTracker):
         """Finalize the tracker, supplying additional information.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -791,7 +791,7 @@ class SteadyStateTracker(TrackerBase):
         """Initialize the tracker with information about the simulation.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 An example of the data that will be analyzed by the tracker
             info (dict):
                 Extra information from the simulation
@@ -818,7 +818,7 @@ class SteadyStateTracker(TrackerBase):
         """Update tracker with new data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -899,7 +899,7 @@ class WalltimeTracker(TrackerBase):
         """Update tracker with new data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -933,7 +933,7 @@ class MaxRuntimeTracker(TrackerBase):
     def initialize(self, field: FieldBase, info: InfoDict | None = None) -> float:
         """
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 An example of the data that will be analyzed by the tracker
             info (dict):
                 Extra information from the simulation
@@ -948,7 +948,7 @@ class MaxRuntimeTracker(TrackerBase):
         """Update tracker with new data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -992,7 +992,7 @@ class ConsistencyTracker(TrackerBase):
         """Update tracker with new data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -1046,7 +1046,7 @@ class MaterialConservationTracker(TrackerBase):
         """Update tracker with new data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time

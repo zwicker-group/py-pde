@@ -47,7 +47,7 @@ class ScipySolver(SolverBase):
         """Create the executable stepping function produced by this solver.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which the grid and other information can
                 be extracted.
             dt (float):

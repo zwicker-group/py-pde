@@ -4,14 +4,18 @@
    :nosignatures:
 
    add_scaled_colorbar
+   nested_plotting_check
+   is_current_figure
    disable_interactive
    plot_on_axes
    plot_on_figure
+   indicate_axes_periodicity
    PlotReference
-   BasicPlottingContext
-   JupyterPlottingContext
-   JupyterImagePlottingContext
+   MatplotlibPlotContext
+   JupyterPlotContext
    get_plot_context
+   in_ipython
+   napari_viewer
    napari_add_layers
 
 .. codeauthor:: David Zwicker <david.zwicker@ds.mpg.de>
@@ -246,7 +250,8 @@ def plot_on_axes(wrapped=None, update_method=None):
                 ax.plot(...)
 
         When `update_method` is absent, the method can still be used for plotting, but
-        dynamic updating, e.g., by :class:`pde.trackers.PlotTracker`, is not possible.
+        dynamic updating, e.g., by :class:`pde.trackers.trackers.PlotTracker`, is not
+        possible.
 
     Args:
         wrapped (callable):
@@ -434,7 +439,8 @@ def plot_on_figure(wrapped=None, update_method=None):
 
 
         When `update_method` is not supplied, the method can still be used for plotting,
-        but dynamic updating, e.g., by :class:`pde.trackers.PlotTracker`, is impossible.
+        but dynamic updating, e.g., by :class:`pde.trackers.trackers.PlotTracker`, is
+        impossible.
 
     Args:
         wrapped (callable):

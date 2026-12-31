@@ -56,7 +56,7 @@ def make_cell_volume_getter(
     """Return a compiled function returning the volume of a grid cell.
 
     Args:
-        grid (:class:`~pde.grid.base.GridBase`):
+        grid (:class:`~pde.grids.base.GridBase`):
             Grid for which the function is defined
         flat_index (bool):
             When True, cell_volumes are indexed by a single integer into the
@@ -110,7 +110,7 @@ def make_interpolation_axis_data(
     """Factory for obtaining interpolation information.
 
     Args:
-        grid (:class:`~pde.grid.base.GridBase`):
+        grid (:class:`~pde.grids.base.GridBase`):
             Grid for which the interpolator is defined
         axis (int):
             The axis along which interpolation is performed
@@ -201,7 +201,7 @@ def make_single_interpolator(
     """Return a compiled function for linear interpolation on the grid.
 
     Args:
-        grid (:class:`~pde.grid.base.GridBase`):
+        grid (:class:`~pde.grids.base.GridBase`):
             Grid for which the interpolator is defined
         fill (Number, optional):
             Determines how values out of bounds are handled. If `None`, `ValueError`

@@ -262,7 +262,7 @@ class StorageBase(metaclass=ABCMeta):
                 The index of the data to load
 
         Returns:
-            :class:`~pde.fields.FieldBase`:
+            :class:`~pde.fields.base.FieldBase`:
             The field class containing the grid and data
         """
         if t_index < 0:
@@ -321,7 +321,8 @@ class StorageBase(metaclass=ABCMeta):
                 time.
 
         Returns:
-            :class:`StorageTracker`: The tracker that fills the current storage
+            :class:`~pde.storage.base.StorageTracker`:
+                The tracker that fills the current storage
 
         Example:
             The `transformation` argument allows storing additional fields:
@@ -349,7 +350,7 @@ class StorageBase(metaclass=ABCMeta):
         """Initialize the storage for writing data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 An example of the data that will be written to extract the grid
                 and the data_shape
             info (dict):
@@ -389,7 +390,8 @@ class StorageBase(metaclass=ABCMeta):
                 only the first field is returned.
 
         Returns:
-            :class:`StorageView`: A view into the storage only returning a single field
+            :class:`~pde.storage.base.StorageView`: A view into the storage only
+            returning a single field.
         """
         return StorageView(storage=self, field=field_id)
 
@@ -411,8 +413,8 @@ class StorageBase(metaclass=ABCMeta):
                 is used.
 
         Returns:
-            :class:`MemoryStorage`: a storage instance that contains the data for the
-            single field
+            :class:`~pde.storage.memory.MemoryStorage`: A storage instance that contains
+            the data for the single field
         """
         from .memory import MemoryStorage
 
@@ -466,7 +468,8 @@ class StorageBase(metaclass=ABCMeta):
                 single number is given, all data up to this time point are included.
 
         Returns:
-            :class:`MemoryStorage`: a storage instance that contains the extracted data.
+            :class:`~pde.storage.memory.MemoryStorage`: A storage instance that contains
+            the extracted data.
         """
         from .memory import MemoryStorage
 
@@ -616,7 +619,7 @@ class StorageTracker(TransformedTrackerBase):
     def initialize(self, field: FieldBase, info: InfoDict | None = None) -> float:
         """
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 An example of the data that will be analyzed by the tracker
             info (dict):
                 Extra information from the simulation
@@ -632,7 +635,7 @@ class StorageTracker(TransformedTrackerBase):
         """Update tracker with new data.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -647,7 +650,7 @@ class StorageTracker(TransformedTrackerBase):
         Args:
             info (dict):
                 Extra information from the simulation
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time

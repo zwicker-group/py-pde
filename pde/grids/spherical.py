@@ -159,7 +159,8 @@ class SphericalSymGridBase(GridBase, metaclass=ABCMeta):
                 Flag indicating whether the grid is periodic (not used here)
 
         Returns:
-            :class:`SphericalGridBase`: represents the region chosen by bounds
+            :class:`~pde.grids.spherical.SphericalGridBase`: represents the region
+            chosen by bounds.
         """
         if len(bounds) != 1:
             msg = f"`bounds` must be given as ((r_min, r_max),). Got {bounds} instead"

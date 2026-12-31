@@ -488,7 +488,7 @@ class GridMesh:
         """Extract one subfield from a global field.
 
         Args:
-            field (:class:`~pde.fields.base.DataFieldBase`):
+            field (:class:`~pde.fields.datafield_base.DataFieldBase`):
                 The field that will be split
             node_id (int):
                 Index identifying the subgrid
@@ -496,7 +496,7 @@ class GridMesh:
                 Indicates whether the ghost cells are included in data
 
         Returns:
-            :class:`~pde.fields.base.DataFieldBase`: The sub field of the node
+            :class:`~pde.fields.datafield_base.DataFieldBase`: The sub field of the node
         """
         if node_id is None:
             node_id = self.current_node
@@ -621,11 +621,12 @@ class GridMesh:
         the original field.
 
         Args:
-            field (:class:`~pde.fields.base.DataFieldBase`):
+            field (:class:`~pde.fields.datafield_base.DataFieldBase`):
                 The field that will be split
 
         Results:
-            :class:`~pde.fields.base.DataFieldBase`: The field defined on the subgrid
+            :class:`~pde.fields.datafield_base.DataFieldBase`: The field defined on the
+            subgrid
         """
         assert field.grid == self.basegrid
 

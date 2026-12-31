@@ -273,7 +273,7 @@ class InteractivePlotTracker(TrackerBase):
         """Initialize the tracker with information about the simulation.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example of the data that will be analyzed by the tracker
             info (dict):
                 Extra information from the simulation
@@ -293,7 +293,7 @@ class InteractivePlotTracker(TrackerBase):
         """Update tracker with new data.
 
         Args:
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time
@@ -306,7 +306,7 @@ class InteractivePlotTracker(TrackerBase):
         """Finalize the tracker, supplying additional information.
 
         Args:
-            field (:class:`~pde.fields.FieldBase`):
+            field (:class:`~pde.fields.base.FieldBase`):
                 The current state of the simulation
             t (float):
                 The associated time

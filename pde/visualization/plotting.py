@@ -75,7 +75,7 @@ def extract_field(
     """Extracts a single field from a possible collection.
 
     Args:
-        fields (:class:`~pde.fields.FieldBase`):
+        fields (:class:`~pde.fields.base.FieldBase`):
             The field from which data is extracted
         source (int, callable, or None, optional):
             Determines how a field is extracted from `fields`. If `None`,
@@ -91,7 +91,7 @@ def extract_field(
             rank (0 = ScalarField, 1 = VectorField, ...).
 
     Returns:
-        :class:`~pde.fields.DataFieldBase`: The extracted field
+        :class:`~pde.fields.datafield_base.DataFieldBase`: The extracted field
     """
     # extract the source
     if source is None:
@@ -711,7 +711,7 @@ def plot_kymograph(
     shows space along one axis and time along the other axis.
 
     Args:
-        storage (:class:`~droplets.simulation.storage.StorageBase`):
+        storage (:class:`~pde.storage.base.StorageBase`):
             The storage instance that contains all the data
         field_index (int, optional):
             An index to choose a single field out of many in a collection stored in
@@ -719,7 +719,7 @@ def plot_kymograph(
             in a collection.
         scalar (str):
             The method for extracting scalars as described in
-            :meth:`DataFieldBase.to_scalar`.
+            :meth:`~pde.fields.datafield_base.DataFieldBase.to_scalar`.
         extract (str):
             The method used for extracting the line data. See the docstring
             of the grid method `get_line_data` to find supported values.
@@ -786,11 +786,11 @@ def plot_kymographs(
     space along one axis and time along the other axis.
 
     Args:
-        storage (:class:`~droplets.simulation.storage.StorageBase`):
+        storage (:class:`~pde.storage.base.StorageBase`):
             The storage instance that contains all the data
         scalar (str):
             The method for extracting scalars as described in
-            :meth:`DataFieldBase.to_scalar`.
+            :meth:`~pde.fields.datafield_base.DataFieldBase.to_scalar`.
         extract (str):
             The method used for extracting the line data. See the docstring
             of the grid method `get_line_data` to find supported values.
@@ -867,7 +867,7 @@ def plot_interactive(
     r"""plots stored data interactively using the `napari <https://napari.org>`_ viewer
 
     Args:
-        storage (:class:`~droplets.simulation.storage.StorageBase`):
+        storage (:class:`~pde.storage.base.StorageBase`):
             The storage instance that contains all the data
         time_scaling (str):
             Defines how the time axis is scaled. Possible options are "exact" (the

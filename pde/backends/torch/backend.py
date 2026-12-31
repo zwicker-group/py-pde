@@ -312,7 +312,7 @@ class TorchBackend(BackendBase[torch.Tensor]):
             :meth:`make_operator` is probably the better choice.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
             operator (str):
                 Identifier for the operator. Some examples are 'laplace', 'gradient', or
@@ -372,7 +372,7 @@ class TorchBackend(BackendBase[torch.Tensor]):
         """Return a torch function applying an operator with boundary conditions.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the operator is needed
             operator (str):
                 Identifier for the operator. Some examples are 'laplace', 'gradient', or
@@ -434,7 +434,7 @@ class TorchBackend(BackendBase[torch.Tensor]):
         """Return function that integrates discretized data over a grid.
 
         Args:
-            grid (:class:`~pde.grid.base.GridBase`):
+            grid (:class:`~pde.grids.base.GridBase`):
                 Grid for which the integrator is defined
             dtype:
                 The data type of the field that is being integrated
@@ -547,7 +547,7 @@ class TorchBackend(BackendBase[torch.Tensor]):
         Args:
             eq (:class:`~pde.pdes.base.PDEBase`):
                 The object describing the differential equation
-            state (:class:`~pde.fields.FieldBase`):
+            state (:class:`~pde.fields.base.FieldBase`):
                 An example for the state from which information can be extracted
 
         Returns:

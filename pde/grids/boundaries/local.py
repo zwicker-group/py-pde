@@ -495,7 +495,7 @@ class BCBase(metaclass=ABCMeta):
         """Converts this boundary condition to one valid for a given subgrid.
 
         Args:
-            subgrid (:class:`GridBase`):
+            subgrid (:class:`~pde.grids.base.GridBase`):
                 Grid of the new boundary conditions
 
         Returns:
@@ -715,7 +715,7 @@ class UserBCBase(BCBase):
         """Converts this boundary condition to one valid for a given subgrid.
 
         Args:
-            subgrid (:class:`GridBase`):
+            subgrid (:class:`~pde.grids.base.GridBase`):
                 Grid of the new boundary conditions
 
         Returns:
@@ -1131,7 +1131,7 @@ class ExpressionBC(BCBase):
         """Converts this boundary condition to one valid for a given subgrid.
 
         Args:
-            subgrid (:class:`GridBase`):
+            subgrid (:class:`~pde.grids.base.GridBase`):
                 Grid of the new boundary conditions
 
         Returns:
@@ -1601,7 +1601,7 @@ class ConstBCBase(BCBase):
         """Converts this boundary condition to one valid for a given subgrid.
 
         Args:
-            subgrid (:class:`GridBase`):
+            subgrid (:class:`~pde.grids.base.GridBase`):
                 Grid of the new boundary conditions
 
         Returns:
@@ -1773,7 +1773,7 @@ class _PeriodicBC(ConstBC1stOrderBase):
         """Converts this boundary condition to one valid for a given subgrid.
 
         Args:
-            subgrid (:class:`GridBase`):
+            subgrid (:class:`~pde.grids.base.GridBase`):
                 Grid of the new boundary conditions
 
         Returns:
@@ -1999,7 +1999,7 @@ class MixedBC(ConstBC1stOrderBase):
         """Converts this boundary condition to one valid for a given subgrid.
 
         Args:
-            subgrid (:class:`GridBase`):
+            subgrid (:class:`~pde.grids.base.GridBase`):
                 Grid of the new boundary conditions
 
         Returns:

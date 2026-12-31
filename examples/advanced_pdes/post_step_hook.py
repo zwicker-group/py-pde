@@ -2,8 +2,8 @@
 Post-step hook function
 =======================
 
-Demonstrate the simple hook function in :class:`~pde.pdes.PDE`, which is called after
-each time step and may modify the state and abort the simulation.
+Demonstrate the simple hook function in :class:`~pde.pdes.pde.PDE`, which is called
+after each time step and may modify the state and abort the simulation.
 """
 
 from pde import PDE, ScalarField, UnitGrid
