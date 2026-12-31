@@ -289,7 +289,7 @@ def test_unequal_spaced_times(tmp_path, caplog):
     assert "Time mismatch" in caplog.text
 
     reader = MovieStorage(path, write_mode="reading")
-    np.testing.assert_allclose(reader.times, [0, 1, 2], atol=0.01)
+    np.testing.assert_allclose(reader.times, [0.5, 1.5, 2.5], atol=0.01)
 
 
 @pytest.mark.skipif(not module_available("av"), reason="requires `av`")
@@ -326,3 +326,32 @@ def test_movie_storage_single_time(tmp_path):
     reader = pde.MovieStorage(path)
     np.testing.assert_allclose(reader.times, [0.5])
     assert [t for t, _ in reader.items()] == [0.5]
+
+
+@pytest.mark.skipif(not module_available("av"), reason="requires `av`")
+@pytest.mark.parametrize("write_times", [False, True])
+@pytest.mark.parametrize("t_start", [None, 6])
+def test_movie_storage_start_time(write_times, t_start, tmp_path, caplog):
+    """Test the times of simulations that do not start at t=0."""
+    path = tmp_path / "test_movie_start_time.avi"
+    field = pde.ScalarField(pde.UnitGrid([4]), 0.5)
+    writer = MovieStorage(path, write_times=write_times)
+    tracker = writer.tracker(pde.ConstantInterrupts(1, t_start=t_start))
+    pde.DiffusionPDE().solve(
+        field, t_range=(5, 8), dt=0.1, backend="numpy", tracker=tracker
+    )
+
+    times = np.arange(5 if t_start is None else t_start, 9)
+    np.testing.assert_allclose(writer.times, times)
+    np.testing.assert_allclose(MovieStorage(path).times, times)
+    assert "Time mismatch" not in caplog.text
+
+
+@pytest.mark.skipif(not module_available("av"), reason="requires `av`")
+def test_movie_storage_interrupt_warning(tmp_path, caplog):
+    """Test the warning about interrupts that are not equidistant."""
+    storage = MovieStorage(tmp_path / "test_movie_interrupts.avi")
+    storage.tracker(pde.ConstantInterrupts(1))
+    assert "write_times" not in caplog.text
+    storage.tracker(pde.LogarithmicInterrupts(1, 2))
+    assert "write_times" in caplog.text
