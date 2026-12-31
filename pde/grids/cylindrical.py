@@ -58,9 +58,9 @@ class CylindricalSymGrid(GridBase):
 
     Warning:
         The order of components in the vector and tensor fields defined on this grid are
-        still :math:`(r, \phi, z)`. To avoid any confusion it might thus be best to
-        access components by name instead of index, e.g., use  :code:`field['z']`
-        instead of :code:`field[2]`.
+        non-traditional: :math:`(r, z, \phi)`. To avoid any confusion it might thus be
+        best to access components by name instead of index, e.g., use ``field['z']``
+        instead of ``field[2]``.
     """
 
     c = CylindricalCoordinates()  # associated coordinates

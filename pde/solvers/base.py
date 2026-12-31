@@ -103,9 +103,12 @@ class SolverBase:
                 warnings.warn(f"Redefining class {cls.__name__}", stacklevel=2)
             cls._subclasses[cls.__name__] = cls
         if hasattr(cls, "name") and cls.name:
-            if cls.name in cls._subclasses:
-                _base_logger.warning("Solver `%s` is already registered", cls.name)
-            cls._subclasses[cls.name] = cls
+            if cls.name in {"auto", "config", "default"}:
+                cls._logger.warning("Solver name `%s` is reserved", cls.name)
+            else:
+                if cls.name in cls._subclasses:
+                    _base_logger.warning("Solver `%s` is already registered", cls.name)
+                cls._subclasses[cls.name] = cls
 
     @classmethod
     def from_name(cls, name: str, pde: PDEBase, **kwargs) -> SolverBase:
@@ -197,7 +200,8 @@ class SolverBase:
         """Create a function that calls the post-step hook of the PDE.
 
         A no-op function is returned if :attr:`SolverBase._use_post_step_hook` is
-        `False` or the PDE does not provide :meth:`PDEBase.make_post_step_hook`.
+        ``False`` or the PDE does not provide
+        :meth:`~pde.pdes.base.PDEBase.make_post_step_hook`.
 
         Args:
             state (:class:`~pde.fields.base.FieldBase`):
