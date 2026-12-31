@@ -367,23 +367,6 @@ class GridBase(metaclass=ABCMeta):
         """tuple: slices to extract valid data from full data"""
         return tuple(slice(1, s + 1) for s in self.shape)
 
-    def _make_get_valid(self) -> Callable[[NumericArray], NumericArray]:
-        """Create a function to extract the valid part of a full data array.
-
-        Returns:
-            callable: Mapping a numpy array containing the full data of the grid to a
-                numpy array of only the valid data
-        """
-        # deprecated on 2025-12-06
-        from ..backends.numba.utils import make_get_valid
-
-        warnings.warn(
-            "`_make_get_valid` is deprecated. Use "
-            "`pde.backends.numba.utils.make_get_valid` instead.",
-            stacklevel=2,
-        )
-        return make_get_valid(self)
-
     @overload
     def _make_set_valid(
         self, *, rank: int = 0, backend: str | BackendBase = "default"
@@ -1373,75 +1356,6 @@ class GridBase(metaclass=ABCMeta):
         integral_full = np.empty_like(integral)
         COMM_WORLD.Allreduce(integral, integral_full)
         return integral_full  # type: ignore
-
-    def make_normalize_point_compiled(
-        self, reflect: bool = True
-    ) -> Callable[[FloatingArray], None]:
-        """Return a compiled function that normalizes a point.
-
-        Here, the point is assumed to be specified by the physical values along
-        the non-symmetric axes of the grid. Normalizing points is useful to make sure
-        they lie within the domain of the  grid. This function respects periodic
-        boundary conditions and can also reflect points off the boundary.
-
-        Args:
-            reflect (bool):
-                Flag determining whether coordinates along non-periodic axes are
-                reflected to lie in the valid range. If `False`, such coordinates are
-                left unchanged and only periodic boundary conditions are enforced.
-
-        Returns:
-            callable: A function that takes a :class:`~numpy.ndarray` as an argument,
-            which describes the coordinates of the points. This array is modified
-            in-place!
-        """
-        # Removed on 2025-12-06
-        msg = "This method is no longer supported"
-        raise NotImplementedError(msg)
-
-    @cached_method()
-    def _make_interpolator_compiled(
-        self,
-        *,
-        fill: Number | None = None,
-        with_ghost_cells: bool = False,
-        cell_coords: bool = False,
-    ) -> Callable[[NumericArray, FloatingArray], NumericArray]:
-        """Return a compiled function for linear interpolation on the grid.
-
-        Args:
-            fill (Number, optional):
-                Determines how values out of bounds are handled. If `None`, `ValueError`
-                is raised when out-of-bounds points are requested. Otherwise, the given
-                value is returned.
-            with_ghost_cells (bool):
-                Flag indicating that the interpolator should work on the full data array
-                that includes values for the ghost points. If this is the case, the
-                boundaries are not checked and the coordinates are used as is.
-            cell_coords (bool):
-                Flag indicating whether points are given in cell coordinates or actual
-                point coordinates.
-
-        Returns:
-            callable: A function which returns interpolated values when called with
-            arbitrary positions within the space of the grid. The signature of this
-            function is (data, point), where `data` is the numpy array containing the
-            field data and position denotes the position in grid coordinates.
-        """
-        # deprecated on 2025-12-06
-        from ..backends.numba.grids import make_single_interpolator
-
-        warnings.warn(
-            "`_make_interpolator_compiled` is deprecated. Use "
-            "`pde.backends.numba.grids.make_single_interpolator` instead.",
-            stacklevel=2,
-        )
-        return make_single_interpolator(
-            grid=self,
-            fill=fill,
-            with_ghost_cells=with_ghost_cells,
-            cell_coords=cell_coords,
-        )
 
     def make_integrator(
         self,

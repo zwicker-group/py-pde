@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import copy
 import logging
-import warnings
 from abc import ABCMeta, abstractmethod
 from typing import TYPE_CHECKING, Any, Literal, overload
 
@@ -31,7 +30,6 @@ if TYPE_CHECKING:
     from ..solvers.controller import TRangeType
     from ..tools.typing import (
         ArrayLike,
-        NumericArray,
         StepperHook,
         TField,
         TNativeArray,
@@ -204,19 +202,6 @@ class PDEBase(metaclass=ABCMeta):
             :class:`~pde.fields.base.FieldBase`:
                 Field describing the evolution rate of the PDE
         """
-
-    def _make_pde_rhs_numba(
-        self, state: FieldBase
-    ) -> Callable[[NumericArray, float], NumericArray]:
-        """Create a compiled function for evaluating the right hand side."""
-        # deprecated on 2025-12-13
-        warnings.warn(
-            "Method `_make_pde_rhs_numba` is deprecated in favor of "
-            "`make_evolution_rate`",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.make_evolution_rate(state, backend=get_backend("numba"))
 
     def check_rhs_consistency(
         self,
