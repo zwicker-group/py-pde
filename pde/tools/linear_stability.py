@@ -18,6 +18,8 @@ import numpy as np
 import sympy as sp
 from sympy.core.function import AppliedUndef
 
+from .expressions import parse_expr_guarded
+
 
 class _LinearDifferentialOperator(sp.Function):
     """Base class for abstract linear differential operators."""
@@ -274,7 +276,7 @@ def linearize_expression(
 
     # turn differential operators into their Sympy equivalents
     if isinstance(expression, str):
-        expression = sp.parse_expr(expression)
+        expression = parse_expr_guarded(expression, symbols=list(state_hom))
     expr = _replace_operators(expression)
 
     if check:
@@ -343,7 +345,7 @@ def linearize_expressions(
     result = []
     for expr in expressions:
         if isinstance(expr, str):
-            expr = sp.parse_expr(expr)
+            expr = parse_expr_guarded(expr, symbols=list(state_hom))
         # turn differential operators into their Sympy equivalents
         expr_repl = _replace_operators(expr)
 

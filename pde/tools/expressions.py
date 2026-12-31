@@ -902,7 +902,13 @@ def evaluate(
         raise TypeError(msg)
 
     # turn the expression strings into sympy expressions
-    expr = ScalarExpression(expression, user_funcs=user_funcs, consts=consts)
+    # declare the fields, so names like `I` or `S` are not replaced by sympy objects
+    expr = ScalarExpression(
+        expression,
+        user_funcs=user_funcs,
+        consts=consts,
+        explicit_symbols=[key for key in fields_keys if key],
+    )
 
     # determine undefined functions in the expression
     operators = {
