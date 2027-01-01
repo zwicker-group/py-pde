@@ -431,6 +431,34 @@ def test_merged_image_plotting(num):
     )
 
 
+@pytest.mark.parametrize(
+    "args",
+    [
+        {},
+        {"colors": ["r", "viridis"]},
+        {"projection": "mean"},
+        {"background_color": "k", "inverse_projection": True, "vmin": [0, None]},
+    ],
+)
+def test_merged_image_plotting_update(args, rng):
+    """Test that updating a merged image uses the original arguments."""
+    grid = UnitGrid([6, 4])
+    fc1 = FieldCollection.scalar_random_uniform(2, grid, rng=rng)
+    fc2 = FieldCollection.scalar_random_uniform(2, grid, rng=rng)
+
+    refs = fc1.plot("merged", **args)
+    image1 = np.array(refs[0].element.get_array())
+    fc2._update_plot(refs)
+    image2 = np.array(refs[0].element.get_array())
+    expected = fc2.plot("merged", **args)[0].element.get_array()
+    np.testing.assert_allclose(image2, expected)
+
+    # going back to the old data reproduces the original image
+    assert not np.allclose(image1, image2)
+    fc1._update_plot(refs)
+    np.testing.assert_allclose(refs[0].element.get_array(), image1)
+
+
 @pytest.mark.parametrize("num", [1, 2, 3, 4])
 def test_merged_line_plotting(num):
     """Test plotting of collections as merged lines."""

@@ -1258,7 +1258,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
             add_scaled_colorbar(axes_image, ax=ax)
 
         # store parameters of the plot that are necessary for updating
-        parameters = {"scalar": scalar, "transpose": transpose}
+        parameters = {"scalar": scalar, "transpose": transpose, "data_kws": data_kws}
         if "vmin" in kwargs:
             parameters["vmin"] = kwargs["vmin"]
         if "vmax" in kwargs:
@@ -1272,16 +1272,24 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
             reference (:class:`PlotReference`):
                 The reference to the plot that is updated
         """
+        from matplotlib.colors import CenteredNorm
+
         # obtain image data
         p = reference.parameters
         data = self.get_image_data(
-            scalar=p.get("scalar", "auto"), transpose=p.get("transpose", False)
+            scalar=p.get("scalar", "auto"),
+            transpose=p.get("transpose", False),
+            **p.get("data_kws", {}),
         )
 
         # update the axes image
         reference.element.set_data(data["data"].T)
 
         # adjust the colorbar limits
+        if isinstance(reference.element.norm, CenteredNorm):
+            # setting vmin and vmax separately would only consider the last value
+            reference.element.norm.autoscale(data["data"])
+            return
         vmin, vmax = _symmetrize_vmin_vmax(p.get("vmin"), p.get("vmax"), data["data"])
         if vmin is None:
             vmin = data["data"].min()
