@@ -25,6 +25,7 @@ class RungeKuttaSolver(AdaptiveSolverBase):
     """Explicit Runge-Kutta PDE solver of order 5(4)."""
 
     name = "runge-kutta"
+    supported_modes = {"fixed", "adaptive"}
 
     def _make_single_step_fixed_dt(
         self, state: TField, dt: float

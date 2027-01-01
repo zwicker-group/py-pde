@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import warnings
 from inspect import isabstract
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
@@ -48,8 +48,17 @@ class ConvergenceError(RuntimeError):
     """Indicates that an implicit step did not converge."""
 
 
+type SolverMode = Literal["fixed", "adaptive", "sde_variance", "sde_realization"]
+
+
 class SolverBase:
     """Base class for persistent PDE solver strategy objects."""
+
+    name: str
+    """str: Name of the solver for convenient specification."""
+    supported_modes: set[SolverMode]
+    """set: The modes this solver in principle supports. Note that support might vary
+    by backend."""
 
     dt_default: float = 1e-3
     """float: default time step used when no initial value was specified"""

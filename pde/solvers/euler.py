@@ -31,6 +31,7 @@ class EulerSolver(AdaptiveSolverBase):
     """Explicit Euler solver."""
 
     name = "euler"
+    supported_modes = {"fixed", "adaptive", "sde_variance", "sde_realization"}
 
     def __init__(
         self,

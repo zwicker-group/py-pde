@@ -22,6 +22,7 @@ class CrankNicolsonSolver(SolverBase):
     """Crank-Nicolson solver."""
 
     name = "crank-nicolson"
+    supported_modes = {"fixed"}
 
     def __init__(
         self,

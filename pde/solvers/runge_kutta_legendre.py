@@ -47,6 +47,7 @@ class RungeKuttaLegendreSolver(AdaptiveSolverBase):
     """
 
     name = "runge-kutta-legendre"
+    supported_modes = {"fixed", "adaptive"}
 
     def __init__(
         self,
