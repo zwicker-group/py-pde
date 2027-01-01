@@ -112,6 +112,52 @@ def test_storage_write(atol, can_clear, storage_factory):
         np.testing.assert_allclose(store.times, np.arange(3))
 
 
+@pytest.mark.parametrize(("atol", "can_clear", "storage_class"), STORAGE_CLASSES_ALL)
+@pytest.mark.parametrize(
+    "write_mode", ["append", "truncate", "truncate_once", "readonly"]
+)
+def test_storage_write_modes(
+    atol, can_clear, storage_class, storage_factory, write_mode
+):
+    """Test supported write modes across all storage classes."""
+    field = ScalarField(UnitGrid([1]), 1)
+    store = storage_factory(write_mode=write_mode)
+
+    if write_mode == "readonly":
+        with pytest.raises(RuntimeError, match="`readonly`"):
+            store.start_writing(field)
+        return
+
+    if storage_class is MovieStorage and write_mode == "append":
+        with pytest.raises(NotImplementedError, match="Appending to movies"):
+            store.start_writing(field)
+        return
+
+    store.start_writing(field)
+    store.append(field, 0)
+    store.end_writing()
+
+    field.data[:] = 2
+    if storage_class is MovieStorage and write_mode == "truncate_once":
+        with pytest.raises(NotImplementedError, match="Appending to movies"):
+            store.start_writing(field)
+        expected_data = [1]
+        expected_times = [0]
+    elif not can_clear and storage_class is not MovieStorage:
+        expected_data = [1]
+        expected_times = [0]
+    else:
+        store.start_writing(field)
+        store.append(field, 1)
+        store.end_writing()
+        expected_data = [2] if write_mode == "truncate" else [1, 2]
+        expected_times = [1] if write_mode == "truncate" else [0, 1]
+
+    np.testing.assert_allclose(store.times, expected_times)
+    for i, value in enumerate(expected_data):
+        np.testing.assert_allclose(store[i].data, [value], atol=atol)
+
+
 def test_storage_truncation(tmp_path, rng):
     """Test whether simple trackers can be used."""
     file = tmp_path / "test_storage_truncation.hdf5"
@@ -146,6 +192,32 @@ def test_storage_truncation(tmp_path, rng):
                     store.close()
 
         assert not store.has_collection
+
+
+@pytest.mark.parametrize("storage", ["memory", "file"])
+def test_storage_truncation_incompatible_data(storage, tmp_path):
+    """Test truncating a storage when the new data has a different shape and type."""
+    if storage == "file":
+        pytest.importorskip("h5py")
+        store = FileStorage(tmp_path / "test.hdf5", write_mode="truncate")
+    else:
+        store = MemoryStorage(write_mode="truncate")
+
+    fields = [
+        ScalarField(UnitGrid([4]), 1),
+        ScalarField(UnitGrid([8]), 1j),
+        FieldCollection([ScalarField(UnitGrid([3]), 1), ScalarField(UnitGrid([3]), 2)]),
+    ]
+    for field in fields:
+        store.start_writing(field)
+        store.append(field, 0)
+        store.append(field, 1)
+        store.end_writing()
+
+        assert len(store) == 2
+        assert store.dtype == field.dtype
+        assert store.grid == field.grid
+        assert store[1] == field
 
 
 @pytest.mark.parametrize(("atol", "can_clear", "storage_class"), STORAGE_CLASSES_ALL)

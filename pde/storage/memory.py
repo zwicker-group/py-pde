@@ -179,6 +179,11 @@ class MemoryStorage(StorageBase):
             info (dict):
                 Supplies extra information that is stored in the storage
         """
+        # delete data if truncation is requested. This also removes the shape and dtype
+        # of the old data, which might be incompatible with the new data
+        if self.write_mode == "truncate" or self.write_mode == "truncate_once":
+            self.clear(clear_data_shape=True)
+
         super().start_writing(field, info=info)
 
         # update info after opening file because otherwise information can be
@@ -188,17 +193,13 @@ class MemoryStorage(StorageBase):
 
         # handle the different write modes
         if self.write_mode == "truncate_once":
-            self.clear()
             self.write_mode = "append"  # do not truncate in subsequent calls
 
-        elif self.write_mode == "truncate":
-            self.clear()
-
         elif self.write_mode == "readonly":
-            msg = "Cannot write in read-only mode"
+            msg = "Cannot write in `readonly` mode"
             raise RuntimeError(msg)
 
-        elif self.write_mode != "append":
+        elif self.write_mode not in {"append", "truncate"}:
             msg = (
                 f"Unknown write mode `{self.write_mode}`. Possible values are "
                 "`append`, `readonly`, `truncate_once`, and `truncate`."

@@ -150,7 +150,7 @@ class ModelrunnerStorage(StorageBase):
         if self.write_mode == "truncate_once":
             self.write_mode = "append"  # do not truncate for next writing
         elif self.write_mode == "readonly":
-            msg = "Cannot write in read-only mode"
+            msg = "Cannot write in `readonly` mode"
             raise RuntimeError(msg)
         elif self.write_mode not in {"truncate", "append"}:
             msg = (
