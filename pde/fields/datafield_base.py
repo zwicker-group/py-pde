@@ -1363,9 +1363,14 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         elif method == "streamplot":
             # plot vector field using a streamplot
             data = self.get_vector_data(**data_kws)
+            other_patches = set(ax.patches)
             element = ax.streamplot(
                 data["x"], data["y"], data["data_x"].T, data["data_y"].T, **kwargs
             )
+            # store the arrows and the color for replacing the plot during an update
+            parameters["arrows"] = [p for p in ax.patches if p not in other_patches]
+            if kwargs.get("color") is None:
+                kwargs["color"] = tuple(element.lines.get_color()[0])
 
         else:
             msg = f"Vector plot `{method}` is not supported."
@@ -1407,12 +1412,18 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
             ax = reference.ax
             kwargs = reference.parameters.get("kwargs", {})
             data = self.get_vector_data(**data_kws)
-            # remove old streamplot
-            ax.cla()
+            # remove old streamplot, but keep all other properties of the axes
+            reference.element.lines.remove()
+            for arrow in reference.parameters.get("arrows", []):
+                arrow.remove()
             # update with new streamplot
+            other_patches = set(ax.patches)
             reference.element = ax.streamplot(
                 data["x"], data["y"], data["data_x"].T, data["data_y"].T, **kwargs
             )
+            reference.parameters["arrows"] = [
+                patch for patch in ax.patches if patch not in other_patches
+            ]
 
         else:
             msg = f"Vector plot `{method}` is not supported."
