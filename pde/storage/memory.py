@@ -196,7 +196,7 @@ class MemoryStorage(StorageBase):
             self.write_mode = "append"  # do not truncate in subsequent calls
 
         elif self.write_mode == "readonly":
-            msg = "Cannot write in read-only mode"
+            msg = "Cannot write in `readonly` mode"
             raise RuntimeError(msg)
 
         elif self.write_mode not in {"append", "truncate"}:

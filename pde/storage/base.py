@@ -357,7 +357,7 @@ class StorageBase(metaclass=ABCMeta):
                 Supplies extra information that is stored in the storage
         """
         if self.write_mode == "readonly":
-            msg = "Cannot write data in readonly mode"
+            msg = "Cannot write data in `readonly` mode"
             raise RuntimeError(msg)
 
         if self._data_shape is None:

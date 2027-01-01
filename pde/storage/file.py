@@ -392,7 +392,7 @@ class FileStorage(StorageBase):
             self._open("appending", info)
 
         elif self.write_mode == "readonly":
-            msg = "Cannot write in read-only mode"
+            msg = "Cannot write in `readonly` mode"
             raise RuntimeError(msg)
 
         else:
