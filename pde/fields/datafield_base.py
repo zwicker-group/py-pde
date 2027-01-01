@@ -1180,6 +1180,10 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
             line2d.set_xdata(line_data["data_x"])
             line2d.set_ydata(line_data["data_y"].real)
 
+            # adjust the limits to the new data unless they were set explicitly
+            reference.ax.relim()
+            reference.ax.autoscale_view()
+
         else:
             msg = f"Unsupported plot reference {reference}"
             raise TypeError(msg)

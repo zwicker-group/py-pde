@@ -1087,6 +1087,12 @@ class FieldCollection(FieldBase):
                 msg = f"Unsupported plot reference {reference}"
                 raise TypeError(msg)
 
+        # adjust the limits to the new data unless they were set explicitly. Note that
+        # some lines might be shown on secondary axes.
+        for ax in {line.axes for line in lines}:
+            ax.relim()
+            ax.autoscale_view()
+
     @plot_on_axes(update_method="_update_merged_line_plot")
     def _plot_merged_lines(
         self,

@@ -482,6 +482,25 @@ def test_merged_line_plotting(num):
     )
 
 
+@pytest.mark.parametrize("on_right_axes", [(), (1,)])
+def test_merged_line_plotting_update_limits(on_right_axes):
+    """Test that limits of merged line plots are adjusted when they are updated."""
+    grid = UnitGrid([3])
+    fc = FieldCollection([ScalarField(grid, [0, 1, 2]), ScalarField(grid, [1, 2, 3])])
+
+    ref = fc.plot("merged", on_right_axes=on_right_axes)[0]
+    (fc * 10)._update_plot([ref])
+    expected = (fc * 10).plot("merged", on_right_axes=on_right_axes)[0]
+    for line, line_expected in zip(ref.element, expected.element, strict=True):
+        ylim = line_expected.axes.get_ylim()
+        assert line.axes.get_ylim() == pytest.approx(ylim)
+
+    # explicit limits are not changed
+    ref = fc.plot("merged", ylim=(0, 1))[0]
+    (fc * 10)._update_plot([ref])
+    assert ref.ax.get_ylim() == (0, 1)
+
+
 def test_collection_slice_project():
     """Test slicing and projection of field data."""
     grid = UnitGrid([8, 16])

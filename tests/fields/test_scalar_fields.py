@@ -427,6 +427,25 @@ def test_plotting_1d(rng):
     field._update_plot(ref)
 
 
+def test_plotting_1d_update_limits():
+    """Test that the limits of line plots are adjusted when the plot is updated."""
+    grid = UnitGrid([3], periodic=True)
+    field = ScalarField(grid, [0, 1, 2])
+
+    ref = field.plot()
+    xlim = ref.ax.get_xlim()
+    for new in [field * 10, field - 5]:
+        new._update_plot(ref)
+        assert ref.ax.get_ylim() == pytest.approx(new.plot().ax.get_ylim())
+        assert ref.ax.get_xlim() == xlim
+
+    # explicit limits are not changed
+    for args in [{"ylim": (0, 1)}, {"ax_style": {"ylim": (0, 1)}}]:
+        ref = field.plot(**args)
+        (field * 10)._update_plot(ref)
+        assert ref.ax.get_ylim() == (0, 1)
+
+
 def test_plotting_2d(rng):
     """Test plotting of 2D scalar fields."""
     grid = UnitGrid([3, 3])
