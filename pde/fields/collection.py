@@ -961,21 +961,6 @@ class FieldCollection(FieldBase):
 
         return rgb_arr, field_data
 
-    def _update_merged_image_plot(self, reference: PlotReference) -> None:
-        """Update an merged image plot with the current field values.
-
-        Args:
-            reference (:class:`PlotReference`):
-                The reference to the plot that is updated
-        """
-        # obtain image data
-        data_args = reference.parameters.copy()
-        kind = data_args.pop("kind")
-        assert kind == "merged_image"
-        rgb_arr, _ = self._get_merged_image_data(**data_args)
-        # update the axes image
-        reference.element.set_data(rgb_arr)
-
     @plot_on_axes(update_method="_update_merged_image_plot")
     def _plot_merged_image(
         self,
@@ -1058,8 +1043,8 @@ class FieldCollection(FieldBase):
         }
         return PlotReference(ax, axes_image, parameters)
 
-    def _update_merged_line_plot(self, reference: PlotReference) -> None:
-        """Update a merged line plot with the current field values.
+    def _update_merged_image_plot(self, reference: PlotReference) -> None:
+        """Update an merged image plot with the current field values.
 
         Args:
             reference (:class:`PlotReference`):
@@ -1067,31 +1052,14 @@ class FieldCollection(FieldBase):
         """
         import matplotlib as mpl
 
-        # obtain data for the plot
-        assert reference.parameters.get("kind", "merged_lines") == "merged_lines"
-        scalar = reference.parameters.get("scalar", "auto")
-        extract = reference.parameters.get("extract", "auto")
-
-        line_data = [
-            field.get_line_data(scalar=scalar, extract=extract) for field in self
-        ]
-
-        lines = reference.element
-        for line, data in zip(lines, line_data, strict=True):
-            if isinstance(line, mpl.lines.Line2D):
-                # update old plot
-                line.set_xdata(data["data_x"])
-                line.set_ydata(data["data_y"].real)
-
-            else:
-                msg = f"Unsupported plot reference {reference}"
-                raise TypeError(msg)
-
-        # adjust the limits to the new data unless they were set explicitly. Note that
-        # some lines might be shown on secondary axes.
-        for ax in {line.axes for line in lines}:
-            ax.relim()
-            ax.autoscale_view()
+        # obtain image data
+        assert isinstance(reference.element, mpl.image.AxesImage)
+        data_args = reference.parameters.copy()
+        kind = data_args.pop("kind")
+        assert kind == "merged_image"
+        rgb_arr, _ = self._get_merged_image_data(**data_args)
+        # update the axes image
+        reference.element.set_data(rgb_arr)
 
     @plot_on_axes(update_method="_update_merged_line_plot")
     def _plot_merged_lines(
@@ -1179,21 +1147,37 @@ class FieldCollection(FieldBase):
         }
         return PlotReference(ax, lines, parameters)
 
-    def _update_plot(self, reference: list[PlotReference]) -> None:
-        """Update a plot collection with the current field values.
+    def _update_merged_line_plot(self, reference: PlotReference) -> None:
+        """Update a merged line plot with the current field values.
 
         Args:
-            reference (list of :class:`PlotReference`):
-                All references of the plot to update
+            reference (:class:`PlotReference`):
+                The reference to the plot that is updated
         """
-        kind = reference[0].parameters.get("kind", None)
-        if kind == "merged_lines":
-            self._update_merged_line_plot(reference[0])
-        elif kind == "merged_image":
-            self._update_merged_image_plot(reference[0])
-        else:
-            for field, ref in zip(self.fields, reference, strict=False):
-                field._update_plot(ref)
+        import matplotlib as mpl
+
+        # obtain data for the plot
+        assert reference.parameters.get("kind", "merged_lines") == "merged_lines"
+        scalar = reference.parameters.get("scalar", "auto")
+        extract = reference.parameters.get("extract", "auto")
+
+        line_data = [
+            field.get_line_data(scalar=scalar, extract=extract) for field in self
+        ]
+
+        lines = reference.element
+        assert isinstance(lines, list)
+        for line, data in zip(lines, line_data, strict=True):
+            assert isinstance(line, mpl.lines.Line2D)
+            # update old plot
+            line.set_xdata(data["data_x"])
+            line.set_ydata(data["data_y"].real)
+
+            # Adjust the limits to the new data unless they were set explicitly. Note
+            # that some lines might be shown on secondary axes.
+            if ax := line.axes:
+                ax.relim()
+                ax.autoscale_view()
 
     @plot_on_figure(update_method="_update_plot")
     def plot(
@@ -1309,6 +1293,23 @@ class FieldCollection(FieldBase):
 
         # return the references for all subplots
         return reference
+
+    def _update_plot(self, reference: list[PlotReference]) -> None:
+        """Update a plot collection with the current field values.
+
+        Args:
+            reference (list of :class:`PlotReference`):
+                All references of the plot to update
+        """
+        match reference[0].parameters["kind"]:
+            case "merged_lines":
+                self._update_merged_line_plot(reference[0])
+            case "merged_image":
+                self._update_merged_image_plot(reference[0])
+            case _:
+                # each plot type is individual
+                for field, ref in zip(self.fields, reference, strict=False):
+                    field._update_plot(ref)
 
     def _get_napari_data(self, **kwargs) -> dict[str, dict[str, Any]]:
         r"""Returns data for plotting all fields.

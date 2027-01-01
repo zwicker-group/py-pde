@@ -41,6 +41,7 @@ if TYPE_CHECKING:
     import matplotlib as mpl
     import matplotlib.cm
     import napari
+    from matplotlib.artist import Artist
 
     from ..grids.base import GridBase
 
@@ -197,8 +198,8 @@ class PlotReference:
 
     def __init__(
         self,
-        ax: matplotlib.axes.Axes,
-        element: Any,
+        ax: mpl.axes.Axes,
+        element: Artist | list[Artist] | dict[str, Artist],
         parameters: dict[str, Any] | None = None,
     ):
         """

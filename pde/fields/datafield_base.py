@@ -1154,11 +1154,14 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         if ylim is not None:
             ax.set_ylim(ylim)
 
-        return PlotReference(
-            ax,
-            line2d,
-            {"scalar": scalar, "extract": extract, "ylabel": ylabel, "ylim": ylim},
-        )
+        parameters = {
+            "kind": "line",
+            "scalar": scalar,
+            "extract": extract,
+            "ylabel": ylabel,
+            "ylim": ylim,
+        }
+        return PlotReference(ax, line2d, parameters)
 
     def _update_line_plot(self, reference: PlotReference) -> None:
         """Update a line plot with the current field values.
@@ -1262,7 +1265,12 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
             add_scaled_colorbar(axes_image, ax=ax)
 
         # store parameters of the plot that are necessary for updating
-        parameters = {"scalar": scalar, "transpose": transpose, "data_kws": data_kws}
+        parameters = {
+            "kind": "image",
+            "scalar": scalar,
+            "transpose": transpose,
+            "data_kws": data_kws,
+        }
         if "vmin" in kwargs:
             parameters["vmin"] = kwargs["vmin"]
         if "vmax" in kwargs:
@@ -1276,6 +1284,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
             reference (:class:`PlotReference`):
                 The reference to the plot that is updated
         """
+        import matplotlib as mpl
         from matplotlib.colors import CenteredNorm
 
         # obtain image data
@@ -1287,6 +1296,7 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         )
 
         # update the axes image
+        assert isinstance(reference.element, mpl.image.AxesImage)
         reference.element.set_data(data["data"].T)
 
         # adjust the colorbar limits
@@ -1332,7 +1342,11 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
             the plot with new data later.
         """
         # store the parameters of this plot for later updating
-        parameters: dict[str, Any] = {"method": method, "kwargs": kwargs}
+        parameters: dict[str, Any] = {
+            "kind": "vector",
+            "method": method,
+            "kwargs": kwargs,
+        }
 
         # obtain parameter used to extract vector data
         data_kws = {}
@@ -1364,13 +1378,16 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
             # plot vector field using a streamplot
             data = self.get_vector_data(**data_kws)
             other_patches = set(ax.patches)
-            element = ax.streamplot(
+            streamplot = ax.streamplot(
                 data["x"], data["y"], data["data_x"].T, data["data_y"].T, **kwargs
             )
             # store the arrows and the color for replacing the plot during an update
-            parameters["arrows"] = [p for p in ax.patches if p not in other_patches]
+            element = {
+                "lines": streamplot.lines,
+                "arrows": [p for p in ax.patches if p not in other_patches],
+            }
             if kwargs.get("color") is None:
-                kwargs["color"] = tuple(element.lines.get_color()[0])
+                kwargs["color"] = tuple(streamplot.lines.get_color()[0])
 
         else:
             msg = f"Vector plot `{method}` is not supported."
@@ -1393,6 +1410,8 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
             reference (:class:`PlotReference`):
                 The reference to the plot that is updated
         """
+        import matplotlib as mpl
+
         # extract general parameters
         method = reference.parameters.get("method", "quiver")
         data_kws = reference.parameters.get("data_kws", {})
@@ -1400,11 +1419,13 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
         if method == "quiver":
             # update the data of a quiver plot
             data = self.get_vector_data(**data_kws)
+            assert isinstance(reference.element, mpl.quiver.Quiver)
             reference.element.set_UVC(data["data_x"].T, data["data_y"].T)
 
         elif method == "nematic":
             # update the data of a quiver plot showing the nematic director
             data = self.get_nematic_data(**data_kws)
+            assert isinstance(reference.element, mpl.quiver.Quiver)
             reference.element.set_UVC(data["data_x"].T, data["data_y"].T)
 
         elif method == "streamplot":
@@ -1413,42 +1434,23 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
             kwargs = reference.parameters.get("kwargs", {})
             data = self.get_vector_data(**data_kws)
             # remove old streamplot, but keep all other properties of the axes
-            reference.element.lines.remove()
-            for arrow in reference.parameters.get("arrows", []):
+            assert isinstance(reference.element, dict)
+            assert isinstance(reference.element["arrows"], list)
+            reference.element["lines"].remove()
+            for arrow in reference.element["arrows"]:
                 arrow.remove()
             # update with new streamplot
             other_patches = set(ax.patches)
-            reference.element = ax.streamplot(
+            reference.element["lines"] = ax.streamplot(
                 data["x"], data["y"], data["data_x"].T, data["data_y"].T, **kwargs
-            )
-            reference.parameters["arrows"] = [
+            ).lines
+            reference.element["arrows"] = [
                 patch for patch in ax.patches if patch not in other_patches
             ]
 
         else:
             msg = f"Vector plot `{method}` is not supported."
             raise ValueError(msg)
-
-    def _update_plot(self, reference: PlotReference) -> None:
-        """Update a plot with the current field values.
-
-        Args:
-            reference (:class:`PlotReference`):
-                The reference to the plot to updated
-        """
-        import matplotlib as mpl
-
-        # update the plot based on the given reference
-        el = reference.element
-        if isinstance(el, mpl.lines.Line2D):
-            self._update_line_plot(reference)
-        elif isinstance(el, mpl.image.AxesImage):
-            self._update_image_plot(reference)
-        elif isinstance(el, (mpl.quiver.Quiver, mpl.streamplot.StreamplotSet)):
-            self._update_vector_plot(reference)
-        else:
-            msg = f"Unknown plot element {el.__class__.__name__}"
-            raise TypeError(msg)
 
     @plot_on_axes(update_method="_update_plot")
     def plot(self, kind: str = "auto", **kwargs) -> PlotReference:
@@ -1543,6 +1545,25 @@ class DataFieldBase(FieldBase, metaclass=ABCMeta):
             raise ValueError(msg)
 
         return reference
+
+    def _update_plot(self, reference: PlotReference) -> None:
+        """Update a plot with the current field values.
+
+        Args:
+            reference (:class:`PlotReference`):
+                The reference to the plot to updated
+        """
+        # update the plot based on the given reference
+        match reference.parameters["kind"]:
+            case "line":
+                self._update_line_plot(reference)
+            case "image":
+                self._update_image_plot(reference)
+            case "vector":
+                self._update_vector_plot(reference)
+            case _:
+                msg = f"Unknown plot `{reference.parameters['kind']}`"
+                raise TypeError(msg)
 
     def _get_napari_layer_data(
         self, scalar: str = "auto", args: dict[str, Any] | None = None
