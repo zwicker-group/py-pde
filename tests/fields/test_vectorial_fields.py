@@ -284,7 +284,7 @@ def test_streamplot_update(args, rng):
     ref = field.plot(method="streamplot", ax_style={"xlim": (1, 3)}, **args)
     ref.ax.axhline(1)  # additional element, which should not be removed
     properties = get_properties(ref.ax)
-    color = ref.element.lines.get_color()
+    color = ref.element["lines"].get_color()
 
     for _ in range(2):
         new_field = VectorField.random_uniform(grid, 0.1, 0.9, rng=rng)
@@ -293,13 +293,13 @@ def test_streamplot_update(args, rng):
         assert get_properties(ref.ax) == properties
         assert ref.ax.get_xlim() == (1, 3)
         assert len(ref.ax.lines) == 1
-        np.testing.assert_allclose(ref.element.lines.get_color(), color)
+        np.testing.assert_allclose(ref.element["lines"].get_color(), color)
 
         # the plot only contains the stream lines of the new field
         expected = new_field.plot(method="streamplot", **args)
-        assert list(ref.ax.collections) == [ref.element.lines]
-        segments = ref.element.lines.get_segments()
-        segments_expected = expected.element.lines.get_segments()
+        assert list(ref.ax.collections) == [ref.element["lines"]]
+        segments = ref.element["lines"].get_segments()
+        segments_expected = expected.element["lines"].get_segments()
         assert len(segments) == len(segments_expected)
         for segment, segment_expected in zip(segments, segments_expected, strict=True):
             np.testing.assert_allclose(segment, segment_expected)
