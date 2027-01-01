@@ -22,6 +22,7 @@ class ImplicitSolver(SolverBase):
     """Implicit (backward) Euler PDE solver."""
 
     name = "implicit"
+    supported_modes = {"fixed", "sde_variance"}
 
     def __init__(
         self,

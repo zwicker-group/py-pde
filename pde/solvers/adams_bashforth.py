@@ -19,6 +19,7 @@ class AdamsBashforthSolver(SolverBase):
     """Explicit Adams-Bashforth multi-step solver."""
 
     name = "adams-bashforth"
+    supported_modes = {"fixed"}
 
     def _make_inner_stepper(self, state: TField) -> InnerStepperType:
         """Create the executable Adams-Bashforth stepping function.

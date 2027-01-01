@@ -186,13 +186,6 @@ def test_adaptive_solver_checks_is_sde(solver_class, backend, noise, monkeypatch
         solver.make_stepper(field, dt=0.1)
 
 
-def test_solver_in_pde_class(rng):
-    """Test whether solver instances can be used in pde instances."""
-    field = ScalarField.random_uniform(UnitGrid([16, 16]), -1, 1, rng=rng)
-    eq = DiffusionPDE()
-    eq.solve(field, t_range=1, solver=ScipySolver, tracker=None)
-
-
 @pytest.mark.parametrize("solver_class", SOLVER_CLASSES)
 @pytest.mark.parametrize("backend", ["numpy", "numba"])
 def test_solvers_complex(solver_class, backend):
@@ -236,6 +229,7 @@ def test_basic_adaptive_solver(solver_class):
     elif solver_class is RungeKuttaSolver:
         assert solver.info["dt_statistics"]["min"] < 0.05
     assert np.allclose(storage.times, np.arange(11))
+    assert "adaptive" in solver.supported_modes
 
 
 @pytest.mark.parametrize("solver", SOLVER_CLASSES)

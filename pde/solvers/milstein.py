@@ -29,6 +29,7 @@ class MilsteinSolver(EulerSolver):
     """
 
     name = "milstein"
+    supported_modes = {"fixed", "adaptive", "sde_variance"}
 
     def _make_single_step_fixed_dt_stochastic(
         self, state: TField, dt: float

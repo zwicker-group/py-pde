@@ -29,6 +29,7 @@ class ScipySolver(SolverBase):
     """
 
     name = "scipy"
+    supported_modes = {"fixed", "adaptive"}
 
     def __init__(self, pde: PDEBase, *, backend: str | BackendBase = "auto", **kwargs):
         r"""
