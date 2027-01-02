@@ -1571,6 +1571,20 @@ class NumbaBackend(NumpyBackend):
             time `t_end`. The function call signature is `(state: numpy.ndarray,
             t_start: float, t_end: float)`
         """
+        # warn user if they use non-standard floating types
+        real_dtype = state.data.real.dtype
+        if (
+            np.issubdtype(real_dtype, np.floating)
+            and real_dtype.itemsize < np.dtype(float).itemsize
+        ):
+            warnings.warn(
+                f"The simulation state uses {real_dtype}, which has lower precision "
+                "than the platform default. The numba backend does not deal with this "
+                "case efficiently as internal calculations might be promoted.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+
         from ._solvers import make_inner_stepper
 
         assert solver.backend == self
