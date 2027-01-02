@@ -77,6 +77,8 @@ def create_clean_torch_session():
             else:
                 os.environ["TORCHINDUCTOR_CACHE_DIR"] = old_value
 
+    yield  # do nothing if torch is not available
+
 
 @pytest.fixture(autouse=True)
 def _setup_and_teardown():
