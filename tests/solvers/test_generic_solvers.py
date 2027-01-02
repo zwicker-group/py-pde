@@ -20,6 +20,7 @@ from pde.solvers import (
     AdamsBashforthSolver,
     Controller,
     CrankNicolsonSolver,
+    DormandPrinceSolver,
     EulerSolver,
     ExplicitMPISolver,
     ImplicitSolver,
@@ -33,6 +34,7 @@ from pde.solvers import (
 SOLVER_CLASSES = [
     AdamsBashforthSolver,
     CrankNicolsonSolver,
+    DormandPrinceSolver,
     EulerSolver,
     ImplicitSolver,
     MilsteinSolver,
@@ -41,11 +43,13 @@ SOLVER_CLASSES = [
     ScipySolver,
 ]
 
-ADAPTIVE_SOLVER_CLASSES = [EulerSolver, RungeKuttaLegendreSolver, RungeKuttaSolver]
+ADAPTIVE_SOLVER_CLASSES = [
+    solver for solver in SOLVER_CLASSES if "adaptive" in solver.supported_modes
+]
 
 NOT_SUPPORTED = {
     "mlx": {ImplicitSolver, RungeKuttaLegendreSolver},
-    "torch": {RungeKuttaLegendreSolver},
+    "torch": {RungeKuttaLegendreSolver, DormandPrinceSolver},
 }
 
 ALL_BACKENDS = [
@@ -206,7 +210,9 @@ def test_solvers_complex(solver_class, backend):
     np.testing.assert_allclose(res_c.data, exp_c, rtol=1e-3, atol=1e-3)
 
 
-@pytest.mark.parametrize("solver_class", [EulerSolver, RungeKuttaSolver])
+@pytest.mark.parametrize(
+    "solver_class", [EulerSolver, RungeKuttaSolver, DormandPrinceSolver]
+)
 def test_basic_adaptive_solver(solver_class):
     """Test basic adaptive solvers."""
     grid = UnitGrid([4])
@@ -226,8 +232,10 @@ def test_basic_adaptive_solver(solver_class):
     assert solver.info["dt_adaptive"]
     if solver_class is EulerSolver:
         assert solver.info["dt_statistics"]["min"] < 0.0005
-    elif solver_class is RungeKuttaSolver:
+    elif solver_class in {RungeKuttaSolver, DormandPrinceSolver}:
         assert solver.info["dt_statistics"]["min"] < 0.05
+    else:
+        raise
     assert np.allclose(storage.times, np.arange(11))
     assert "adaptive" in solver.supported_modes
 
@@ -331,14 +339,16 @@ def test_stochastic_solver_backend_support(solver, backend, caplog, rng):
 @pytest.mark.parametrize("backend", ALL_BACKENDS, indirect=True)
 @pytest.mark.parametrize("solver_class", SOLVER_CLASSES)
 @pytest.mark.parametrize("dtype", [np.float32, np.complex64, np.complex128])
-def test_solver_dtypes(backend, solver_class, dtype, rng):
+def test_solver_dtypes(backend, solver_class, dtype):
     """Test solvers for simple PDE with different dtypes."""
     if solver_class in NOT_SUPPORTED.get(backend.implementation, set()):
         pytest.skip(f"{backend} does not support {solver_class}")
 
+    grid = UnitGrid([16, 7])
+    data = np.linspace(0.3, 0.5, grid.num_cells).reshape(grid.shape)
+    state = ScalarField(grid, data, dtype=dtype)
+
     eq = PDE({"c": "laplace(c)"})
-    grid = UnitGrid([16, 16])
-    state = ScalarField.random_normal(grid, rng=rng, dtype=dtype)
     field = eq.solve(
         state, t_range=1, dt=0.1, solver=solver_class, backend=backend, tracker=None
     )
@@ -354,8 +364,9 @@ def test_adaptive_solver_dtypes(backend, solver_class, dtype, rng):
         pytest.skip(f"{backend} does not support {solver_class}")
 
     eq = PDE({"c": "laplace(c)"})
-    grid = UnitGrid([16, 16])
+    grid = UnitGrid([16, 7])
     state = ScalarField.random_normal(grid, rng=rng, dtype=dtype)
+    assert state.dtype == dtype
     field = eq.solve(
         state,
         t_range=1,
@@ -365,7 +376,7 @@ def test_adaptive_solver_dtypes(backend, solver_class, dtype, rng):
         backend=backend,
         tracker=None,
     )
-    assert field.dtype == np.dtype(dtype)
+    assert field.dtype == dtype
 
 
 @pytest.mark.parametrize(

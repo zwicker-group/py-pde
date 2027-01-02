@@ -146,8 +146,9 @@ class SolverBase:
         r"""Create a solver object from its registered name.
 
         Solver classes are automatically registered when they inherit from
-        :class:`SolverBase`. Note that this also requires that the respective python
-        module containing the solver has been loaded before it is attempted to be used.
+        :class:`~pde.solvers.base.SolverBase`. Note that this also requires that the
+        respective python module containing the solver has been loaded before it is
+        attempted to be used.
 
         Args:
             name (str):
@@ -158,7 +159,7 @@ class SolverBase:
                 Additional arguments for the constructor of the solver
 
         Returns:
-            An instance of a subclass of :class:`SolverBase`
+            An instance of a subclass of :class:`~pde.solvers.base.SolverBase`
         """
         try:
             # obtain the solver class associated with `name`
@@ -206,9 +207,9 @@ class SolverBase:
     def _make_post_step_hook(self, state: TField) -> StepperHook:
         """Create a function that calls the post-step hook of the PDE.
 
-        A no-op function is returned if :attr:`SolverBase._use_post_step_hook` is
-        ``False`` or the PDE does not provide
-        :meth:`~pde.pdes.base.PDEBase.make_post_step_hook`.
+        If :attr:`~pde.solvers.base.SolverBase._use_post_step_hook == False`` or the PDE
+        does not provide :meth:`~pde.pdes.base.PDEBase.make_post_step_hook`, a no-op
+        function is returned.
 
         Args:
             state (:class:`~pde.fields.base.FieldBase`):
@@ -319,7 +320,8 @@ class SolverBase:
                 An example for the state from which the grid and other information can
                 be extracted
             dt (float):
-                Initial time step used (Uses :attr:`SolverBase.dt_default` if `None`)
+                Initial time step used (Uses
+                :attr:`~pde.solvers.base.SolverBase.dt_default` if `None`)
 
         Returns:
             Function that can be called to advance the `state` from time `t_start` to
@@ -528,8 +530,8 @@ class AdaptiveSolverBase(SolverBase):
                 An example for the state from which the grid and other information can
                 be extracted
             dt (float):
-                Time step used (Uses :attr:`SolverBase.dt_default` if `None`). This sets
-                the initial time step for adaptive solvers.
+                Time step used (Uses :attr:`~pde.solvers.base.SolverBase.dt_default` if
+                `None`). This sets the initial time step for adaptive solvers.
 
         Returns:
             Function that can be called to advance the `state` from time `t_start` to

@@ -3,8 +3,13 @@
 .. codeauthor:: David Zwicker <david.zwicker@ds.mpg.de>
 """
 
+import atexit
 import logging
+import os
 import platform
+import shutil
+import tempfile
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -15,6 +20,36 @@ from pde.backends import backend_registry, get_backend
 from pde.backends.numba.utils import random_seed
 from pde.tools.misc import module_available
 
+
+def _redirect_temporary_directory():
+    """create one isolated temporary root for this pytest process."""
+
+    PYTEST_TMPDIR = Path(tempfile.mkdtemp(prefix="py-pde-pytest-")).resolve()
+
+    # Redirect general temporary files.
+    for variable in ("TMPDIR", "TMP", "TEMP"):
+        os.environ[variable] = str(PYTEST_TMPDIR)
+
+    # Python's tempfile module caches its selected temporary directory. Since
+    # `tempfile.mkdtemp()` above may already have initialized that cache, reset it.
+    tempfile.tempdir = str(PYTEST_TMPDIR)
+
+    # Redirect the persistent TorchInductor cache explicitly.
+    TORCHINDUCTOR_CACHE_DIR = PYTEST_TMPDIR / "torchinductor"
+    TORCHINDUCTOR_CACHE_DIR.mkdir()
+    os.environ["TORCHINDUCTOR_CACHE_DIR"] = str(TORCHINDUCTOR_CACHE_DIR)
+
+    def _remove_pytest_tmpdir() -> None:
+        """Remove the temporary directory created for this pytest process."""
+        shutil.rmtree(PYTEST_TMPDIR, ignore_errors=True)
+
+    atexit.register(_remove_pytest_tmpdir)
+
+
+# The temp. directory must be redirected at import time, not in a fixture, since PyTorch
+# or the tempfile module may otherwise already have initialized their cache paths.
+_redirect_temporary_directory()
+
 # ensure we use the Agg backend, so figures are not displayed
 plt.switch_backend("agg")
 
@@ -22,12 +57,30 @@ _logger = logging.getLogger(__name__)
 
 
 @pytest.fixture(scope="session", autouse=True)
-def create_clean_session():
-    """Run some initial commands."""
-    if module_available("torch"):
-        import torch
+def create_clean_torch_session():
+    """Use an empty TorchInductor cache for this pytest session.
 
-        torch._dynamo.reset()
+    This function does nothing if torch is not available.
+    """
+    # The weird structure below is because fixtures can only have one yield statement
+    with tempfile.TemporaryDirectory(prefix="torchinductor-test-") as cache_dir:
+        if module_available("torch"):
+            # use a clean cache directory if torch is available
+            old_value = os.environ.get("TORCHINDUCTOR_CACHE_DIR")
+            os.environ["TORCHINDUCTOR_CACHE_DIR"] = cache_dir
+
+            import torch
+
+            torch._dynamo.reset()  # clear the Python cache (just to be sure)
+
+        yield  # do nothing if torch is not available
+
+        if module_available("torch"):
+            # reset the torch cache directory to its previous state
+            if old_value is None:
+                os.environ.pop("TORCHINDUCTOR_CACHE_DIR", None)
+            else:
+                os.environ["TORCHINDUCTOR_CACHE_DIR"] = old_value
 
 
 @pytest.fixture(autouse=True)

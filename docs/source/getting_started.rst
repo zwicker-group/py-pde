@@ -44,12 +44,14 @@ install the following optional packages:
 
 .. code-block:: bash
 
-    pip install h5py pandas pyfftw tqdm av
+    pip install av h5py ipython ipywidgets pandas rocket-fft
 
-The optional :mod:`av` package is used by :class:`~pde.storage.MovieStorage` to read and
+For example, :mod:`av` is used by :class:`~pde.storage.MovieStorage` to read and
 write video files. The :command:`ffmpeg` executable is separately needed for creating
 plotted movies with :func:`~pde.visualization.movie` or
-:class:`~pde.visualization.movies.Movie`.
+:class:`~pde.visualization.movies.Movie`. See :ref:`optional-packages` for details,
+where we also describe additional packages, such as computational backends
+:mod:`jax`, :mod:`torch`, and :mod:`mlx`.
 
 
 Install using conda
@@ -63,7 +65,7 @@ You can thus install it using
 
     conda install -c conda-forge py-pde
 
-This installation includes many dependencies to have most features of `py-pde`.
+This installation already includes many dependencies to have most features of `py-pde`.
 
 
 Install from source
@@ -100,6 +102,7 @@ The package versions given above are minimal requirements, although
 this is not tested systematically. Generally, it should help to install the
 latest version of the package.
 
+.. _optional-packages:
 
 Optional packages
 """""""""""""""""

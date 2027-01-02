@@ -11,6 +11,7 @@ an executable stepping function that advances the current state.
    ~base.SolverBase
    ~controller.Controller
    ~crank_nicolson.CrankNicolsonSolver
+   ~dopri5.DormandPrinceSolver
    ~euler.EulerSolver
    ~explicit_mpi.ExplicitMPISolver
    ~implicit.ImplicitSolver
@@ -27,6 +28,7 @@ Inheritance structure of the classes:
 .. inheritance-diagram::
         adams_bashforth.AdamsBashforthSolver
         crank_nicolson.CrankNicolsonSolver
+        dopri5.DormandPrinceSolver
         euler.EulerSolver
         explicit_mpi.ExplicitMPISolver
         implicit.ImplicitSolver
@@ -43,6 +45,7 @@ from .adams_bashforth import AdamsBashforthSolver  # noqa: F401
 from .base import *  # noqa: F403
 from .controller import Controller  # noqa: F401
 from .crank_nicolson import CrankNicolsonSolver  # noqa: F401
+from .dopri5 import DormandPrinceSolver  # noqa: F401
 from .euler import EulerSolver  # noqa: F401
 from .implicit import ImplicitSolver  # noqa: F401
 from .milstein import MilsteinSolver  # noqa: F401
