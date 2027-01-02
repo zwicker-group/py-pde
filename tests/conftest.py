@@ -58,10 +58,14 @@ _logger = logging.getLogger(__name__)
 
 @pytest.fixture(scope="session", autouse=True)
 def create_clean_torch_session():
-    """Use an empty TorchInductor cache for this pytest session."""
-    if module_available("torch"):
-        with tempfile.TemporaryDirectory(prefix="torchinductor-test-") as cache_dir:
-            # use a clean torch cache directory
+    """Use an empty TorchInductor cache for this pytest session.
+
+    This function does nothing if torch is not available.
+    """
+    # The weird structure below is because fixtures can only have one yield statement
+    with tempfile.TemporaryDirectory(prefix="torchinductor-test-") as cache_dir:
+        if module_available("torch"):
+            # use a clean cache directory if torch is available
             old_value = os.environ.get("TORCHINDUCTOR_CACHE_DIR")
             os.environ["TORCHINDUCTOR_CACHE_DIR"] = cache_dir
 
@@ -69,15 +73,14 @@ def create_clean_torch_session():
 
             torch._dynamo.reset()  # clear the Python cache (just to be sure)
 
-            yield
+        yield  # do nothing if torch is not available
 
-            # reset the torch cache directory
+        if module_available("torch"):
+            # reset the torch cache directory to its previous state
             if old_value is None:
                 os.environ.pop("TORCHINDUCTOR_CACHE_DIR", None)
             else:
                 os.environ["TORCHINDUCTOR_CACHE_DIR"] = old_value
-
-    yield  # do nothing if torch is not available
 
 
 @pytest.fixture(autouse=True)
