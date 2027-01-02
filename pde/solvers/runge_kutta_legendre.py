@@ -116,6 +116,12 @@ class RungeKuttaLegendreSolver(AdaptiveSolverBase):
         times: list[float] = (weight / 4 * (idx**2 + idx - 2)).tolist()
         c = (0.0, times[0] / 3, *times)
 
+        # convert to native arrays
+        μ = self.backend.numpy_to_native(μ)
+        ν = self.backend.numpy_to_native(ν)
+        η = self.backend.numpy_to_native(η)
+        γ = self.backend.numpy_to_native(γ)
+
         def increment(
             state_data: TNativeArray, t: float, dt: float
         ) -> tuple[TNativeArray, TNativeArray]:

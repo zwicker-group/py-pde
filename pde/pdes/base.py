@@ -446,7 +446,7 @@ class PDEBase(metaclass=ABCMeta):
             ret_info (bool):
                 Flag determining whether diagnostic information about the solver and
                 stepping process should be returned. Note that the same information is
-                also available as the :attr:`~PDEBase.diagnostics` attribute.
+                also available as :attr:`~pde.pdes.base.PDEBase.diagnostics`.
             **kwargs:
                 Additional keyword arguments are forwarded to the solver chosen with
                 the `solver` argument. In particular, adaptive stepping can often be

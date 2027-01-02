@@ -15,6 +15,7 @@ from ... import SDEBase
 from ...solvers import (
     AdamsBashforthSolver,
     CrankNicolsonSolver,
+    DormandPrinceSolver,
     EulerSolver,
     ImplicitSolver,
     RungeKuttaLegendreSolver,
@@ -39,6 +40,7 @@ if TYPE_CHECKING:
 TESTED_SOLVERS = [
     AdamsBashforthSolver,
     CrankNicolsonSolver,
+    DormandPrinceSolver,
     EulerSolver,
     ImplicitSolver,
     RungeKuttaLegendreSolver,
@@ -52,8 +54,8 @@ def _make_post_step_hook(solver: SolverBase, state: TField) -> StepperHook:
 
     The returned function calls the post-step hook provided by the PDE (if any)
     after each completed time step.  If no hook is provided (or
-    :attr:`SolverBase._use_post_step_hook` is ``False``), a no-op is returned and
-    ``solver.info["post_step_data"]`` is set to ``None``.
+    :attr:`~pde.solvers.base.SolverBase._use_post_step_hook` is ``False``), a no-op is
+    returned and ``solver.info["post_step_data"]`` is set to ``None``.
 
     The hook always has the signature
     ``(state_data, t: float, post_step_data) -> (state_data, post_step_data)``
@@ -518,7 +520,7 @@ def make_inner_stepper(solver: SolverBase, state: TField) -> JaxInnerStepperType
     """
     if solver.__class__ not in TESTED_SOLVERS:
         solver._logger.warning(
-            "Solver %s not supported by backend %s", solver, solver.backend
+            "Solver %s not explicitly tested for backend %s", solver, solver.backend
         )
 
     # get the backend-level stepping function

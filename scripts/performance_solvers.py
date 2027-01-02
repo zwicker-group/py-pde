@@ -23,6 +23,7 @@ from pde.pdes import CahnHilliardPDE, DiffusionPDE, PDEBase
 from pde.solvers import (
     AdamsBashforthSolver,
     CrankNicolsonSolver,
+    DormandPrinceSolver,
     EulerSolver,
     RungeKuttaLegendreSolver,
     RungeKuttaSolver,
@@ -537,6 +538,14 @@ def main(
             "Runge-Kutta, adaptive": (
                 1e-2,
                 RungeKuttaSolver(eq, adaptive=True, backend=backend),
+            ),
+            "Dopri5, fixed": (
+                1e-2,
+                DormandPrinceSolver(eq, adaptive=False, backend=backend),
+            ),
+            "Dopri5, adaptive": (
+                1e-2,
+                DormandPrinceSolver(eq, adaptive=True, backend=backend),
             ),
             # "Implicit": (1e-2, ImplicitSolver(eq, backend=backend)),
             "Runge-Kutta-Legendre, fixed": (

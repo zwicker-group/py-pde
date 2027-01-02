@@ -17,6 +17,7 @@ import numpy as np
 from ...solvers import (
     AdamsBashforthSolver,
     CrankNicolsonSolver,
+    DormandPrinceSolver,
     EulerSolver,
     ImplicitSolver,
     RungeKuttaLegendreSolver,
@@ -36,6 +37,7 @@ if TYPE_CHECKING:
 TESTED_SOLVERS = [
     AdamsBashforthSolver,
     CrankNicolsonSolver,
+    DormandPrinceSolver,
     EulerSolver,
     RungeKuttaSolver,
     ScipySolver,
@@ -423,14 +425,14 @@ def make_inner_stepper(solver: SolverBase, state: TField) -> MLXInnerStepperType
 
             (state_data, t_start, t_end) -> (state_data, t_final)
     """
+    if isinstance(solver, RungeKuttaLegendreSolver):
+        msg = "RungeKuttaLegendreSolver is not available for the MLX backend"
+        raise NotImplementedError(msg)
+
     if solver.__class__ not in TESTED_SOLVERS:
         solver._logger.warning(
             "Solver %s not explicitly tested for backend %s", solver, solver.backend
         )
-
-    if isinstance(solver, RungeKuttaLegendreSolver):
-        msg = "RungeKuttaLegendreSolver is not available for the MLX backend"
-        raise NotImplementedError(msg)
 
     if isinstance(solver, AdaptiveSolverBase) and solver.adaptive:
         if isinstance(solver, EulerSolver):
